@@ -23,6 +23,10 @@ $excludes = @(
 $excludeArgs = @()
 foreach ($m in $excludes) { $excludeArgs += @("--exclude-module", $m) }
 
+# Close any running copy; Windows locks the file and makes the build fail.
+Get-Process -Name "iPhoneBridge" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+
 & $py -m PyInstaller --noconfirm --clean `
     --name "iPhoneBridge" `
     --onefile `
@@ -33,5 +37,14 @@ foreach ($m in $excludes) { $excludeArgs += @("--exclude-module", $m) }
     @excludeArgs `
     run_pc.py
 
+if ($LASTEXITCODE -ne 0) {
+    throw "PyInstaller fallo con codigo $LASTEXITCODE. Revisa el log de arriba."
+}
+
+$exe = Join-Path $root "dist\iPhoneBridge.exe"
+if (-not (Test-Path $exe)) {
+    throw "PyInstaller termino pero no genero $exe"
+}
+
 Write-Host ""
-Write-Host "Listo. Ejecutable en: $root\dist\iPhoneBridge.exe"
+Write-Host "Listo. Ejecutable en: $exe"

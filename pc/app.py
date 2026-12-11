@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sys
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -79,11 +81,29 @@ class MainWindow(QMainWindow):
         self.receiver.status_changed.connect(self.status.setText)
         self.view.control_changed.connect(self.on_control_changed)
 
+        # F8 works from anywhere in the window, not only when the video has focus.
+        self.f8 = QShortcut(QKeySequence(Qt.Key_F8), self)
+        self.f8.activated.connect(self.view.toggle_control)
+
     # ---- actions --------------------------------------------------------
     def start_all(self) -> None:
-        self.open_tunnel()
-        self.connect_video()
-        self.connect_input()
+        messages: list[str] = []
+        try:
+            self.tunnel.start()
+            messages.append("Túnel USB abierto")
+        except Exception as exc:
+            messages.append(f"Túnel: {exc}")
+
+        self.receiver.start()
+        messages.append("Buscando vídeo…")
+
+        try:
+            self.connect_input()
+            messages.append("ESP32 conectado")
+        except Exception as exc:
+            messages.append(f"ESP32: {exc} (puedes ver la pantalla igual)")
+
+        self.status.setText("  ·  ".join(messages))
 
     def open_tunnel(self) -> None:
         try:
@@ -101,12 +121,11 @@ class MainWindow(QMainWindow):
         )
 
     def connect_input(self) -> None:
-        try:
-            self.input = Esp32Input(self.config.esp32_port, self.config.esp32_baud)
-            self.view.set_input(self.input)
-            self.status.setText(f"ESP32 conectado en {self.input.port}.")
-        except Exception as exc:
-            self.status.setText(f"Error del ESP32: {exc}")
+        if self.input is not None and self.input.connected:
+            return
+        self.input = Esp32Input(self.config.esp32_port, self.config.esp32_baud)
+        self.view.set_input(self.input)
+        self.status.setText(f"ESP32 conectado en {self.input.port}.")
 
     def on_control_changed(self, enabled: bool) -> None:
         self.btn_control.setText("Salir de control (F8)" if enabled else "Control (F8)")
@@ -121,9 +140,33 @@ class MainWindow(QMainWindow):
 
 
 def run() -> int:
-    app = QApplication(sys.argv)
-    app.setApplicationName("iPhone PC Bridge")
-    config = Config.load()
-    window = MainWindow(config)
-    window.show()
-    return app.exec()
+    try:
+        app = QApplication(sys.argv)
+        app.setApplicationName("iPhone PC Bridge")
+        config = Config.load()
+        window = MainWindow(config)
+        window.show()
+        return app.exec()
+    except Exception:
+        _report_startup_error()
+        raise
+
+
+def _report_startup_error() -> None:
+    """A windowed .exe has no console: log the traceback and show a dialog."""
+    import os
+    import traceback
+
+    text = traceback.format_exc()
+    base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else "."
+    try:
+        with open(os.path.join(base, "iPhoneBridge_error.log"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    except OSError:
+        pass
+    try:
+        from PySide6.QtWidgets import QMessageBox
+
+        QMessageBox.critical(None, "iPhone Bridge", "No se pudo iniciar:\n\n" + text)
+    except Exception:
+        pass

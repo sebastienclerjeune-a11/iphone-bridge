@@ -133,10 +133,6 @@ class VideoView(QWidget):
             self._input.scroll(1 if steps > 0 else -1)
 
     def keyPressEvent(self, event) -> None:
-        if event.key() == Qt.Key_F8:
-            self.toggle_control()
-            return
-
         if not self._control or self._input is None:
             super().keyPressEvent(event)
             return
@@ -163,6 +159,4 @@ class VideoView(QWidget):
             self._input.type_text(text)
 
     def keyReleaseEvent(self, event) -> None:
-        if event.key() == Qt.Key_F8:
-            return
         super().keyReleaseEvent(event)

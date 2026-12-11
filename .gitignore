@@ -16,6 +16,7 @@ build/
 dist/
 *.spec
 selftest.txt
+iPhoneBridge_error.log
 
 # ESP32 / Arduino
 firmware/**/build/
