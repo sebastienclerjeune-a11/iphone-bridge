@@ -15,8 +15,14 @@ class Config:
     local_video_port: int = 5000
     host: str = "127.0.0.1"
 
-    # Command used to open the USB tunnel. {local} and {device} are replaced.
-    # pymobiledevice3 is the default; `go-ios forward {local} {device}` also works.
+    # Optional UDID. None = the first iPhone found.
+    device_serial: str | None = None
+    # Only forward to a device attached over USB (ignore Wi-Fi devices).
+    require_usb: bool = True
+
+    # Fallback command if the in-process forwarder is unavailable. {local}
+    # and {device} are replaced. pymobiledevice3 is the default; an
+    # `ios forward {local} {device}` (go-ios) binary also works.
     tunnel_command: list[str] = field(
         default_factory=lambda: [
             "pymobiledevice3",

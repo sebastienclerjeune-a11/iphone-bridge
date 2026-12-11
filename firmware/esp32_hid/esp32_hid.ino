@@ -4,8 +4,10 @@
 // message into BLE HID reports that iOS consumes natively (AssistiveTouch).
 //
 // Libraries (Arduino Library Manager):
-//   - ESP32-BLE-Combo  (by Nurrl)  https://github.com/Nurrl/ESP32-BLE-Combo
-//   - ArduinoJson      (v6.x)
+//   - ESP32-BLE-Combo  by blackketter
+//       https://github.com/blackketter/ESP32-BLE-Combo
+//     (provides the global `Keyboard` and `Mouse` objects)
+//   - ArduinoJson      (v6.x or v7.x; this sketch supports both)
 //
 // Board: any ESP32 Dev Module. See README.md for pairing steps.
 
@@ -13,15 +15,11 @@
 #include <ArduinoJson.h>
 #include <BleCombo.h>
 
-BleCombo bleCombo("iPhone Bridge", "iPhoneBridge", 100);
+#define LED_PIN 2
 
 static uint8_t lastButtons = 0;
 static uint32_t lastBlink = 0;
 static bool ledState = false;
-
-#ifndef LED_PIN
-#define LED_PIN 2
-#endif
 
 static uint8_t keyFromName(const String &name) {
   if (name == "ENTER")     return KEY_RETURN;
@@ -43,14 +41,14 @@ static uint8_t keyFromName(const String &name) {
 static void applyButtons(uint8_t mask) {
   uint8_t changed = mask ^ lastButtons;
 
-  if (changed & 1) {
-    if (mask & 1) bleCombo.press(MOUSE_LEFT); else bleCombo.release(MOUSE_LEFT);
+  if (changed & MOUSE_LEFT) {
+    if (mask & MOUSE_LEFT) Mouse.press(MOUSE_LEFT); else Mouse.release(MOUSE_LEFT);
   }
-  if (changed & 2) {
-    if (mask & 2) bleCombo.press(MOUSE_RIGHT); else bleCombo.release(MOUSE_RIGHT);
+  if (changed & MOUSE_RIGHT) {
+    if (mask & MOUSE_RIGHT) Mouse.press(MOUSE_RIGHT); else Mouse.release(MOUSE_RIGHT);
   }
-  if (changed & 4) {
-    if (mask & 4) bleCombo.press(MOUSE_MIDDLE); else bleCombo.release(MOUSE_MIDDLE);
+  if (changed & MOUSE_MIDDLE) {
+    if (mask & MOUSE_MIDDLE) Mouse.press(MOUSE_MIDDLE); else Mouse.release(MOUSE_MIDDLE);
   }
   lastButtons = mask;
 }
@@ -58,7 +56,12 @@ static void applyButtons(uint8_t mask) {
 static void handleLine(const String &line) {
   if (line.isEmpty()) return;
 
-  StaticJsonDocument<512> doc;
+  // Works with both ArduinoJson 6 (StaticJsonDocument) and 7 (JsonDocument).
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  JsonDocument doc;
+#else
+  StaticJsonDocument<768> doc;
+#endif
   if (deserializeJson(doc, line)) return;
 
   const char *type = doc["t"] | "";
@@ -66,23 +69,23 @@ static void handleLine(const String &line) {
   if (strcmp(type, "m") == 0) {
     int dx = constrain((int)(doc["dx"] | 0), -127, 127);
     int dy = constrain((int)(doc["dy"] | 0), -127, 127);
-    bleCombo.move(dx, dy, 0, 0);
+    Mouse.move((signed char)dx, (signed char)dy, 0, 0);
   } else if (strcmp(type, "b") == 0) {
     applyButtons((uint8_t)(doc["b"] | 0));
   } else if (strcmp(type, "c") == 0) {
-    bleCombo.click((uint8_t)(doc["b"] | 1));
+    Mouse.click((uint8_t)(doc["b"] | 1));
   } else if (strcmp(type, "s") == 0) {
     int d = constrain((int)(doc["d"] | 0), -127, 127);
-    bleCombo.move(0, 0, d, 0);
+    Mouse.move(0, 0, (signed char)d, 0);
   } else if (strcmp(type, "k") == 0) {
     const char *text = doc["txt"] | "";
-    bleCombo.print(String(text));
+    Keyboard.print(String(text));
   } else if (strcmp(type, "key") == 0) {
     uint8_t key = keyFromName(String((const char *)(doc["k"] | "")));
     if (key) {
-      bleCombo.press(key);
+      Keyboard.press(key);
       delay(10);
-      bleCombo.release(key);
+      Keyboard.release(key);
     }
   }
 }
@@ -90,7 +93,8 @@ static void handleLine(const String &line) {
 void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
-  bleCombo.begin();
+  Keyboard.begin();
+  Mouse.begin();
 }
 
 void loop() {
@@ -109,7 +113,7 @@ void loop() {
   }
 
   // Slow blink while waiting for iOS, solid when connected.
-  if (bleCombo.isConnected()) {
+  if (Keyboard.isConnected()) {
     digitalWrite(LED_PIN, HIGH);
   } else if (millis() - lastBlink > 500) {
     lastBlink = millis();

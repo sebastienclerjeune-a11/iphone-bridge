@@ -13,6 +13,9 @@ ios/*.xcworkspace/xcuserdata/
 *.xcarchive
 *.ipa
 build/
+dist/
+*.spec
+selftest.txt
 
 # ESP32 / Arduino
 firmware/**/build/

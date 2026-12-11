@@ -1,0 +1,37 @@
+# Builds a single-file Windows .exe with PyInstaller.
+# Usage (from the repo root):  powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+if (-not (Test-Path ".venv")) {
+    python -m venv .venv
+}
+
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --upgrade pip | Out-Null
+& $py -m pip install -r pc\requirements.txt pyinstaller
+
+# Heavy Qt modules we never use (keeps the .exe much smaller).
+$excludes = @(
+    "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
+    "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.QtQuick", "PySide6.QtQml",
+    "PySide6.QtMultimedia", "PySide6.QtMultimediaWidgets", "PySide6.Qt3DCore",
+    "tkinter", "IPython", "fastapi", "uvicorn", "matplotlib"
+)
+$excludeArgs = @()
+foreach ($m in $excludes) { $excludeArgs += @("--exclude-module", $m) }
+
+& $py -m PyInstaller --noconfirm --clean `
+    --name "iPhoneBridge" `
+    --onefile `
+    --windowed `
+    --collect-all pymobiledevice3 `
+    --collect-all av `
+    --hidden-import "serial.tools.list_ports" `
+    @excludeArgs `
+    run_pc.py
+
+Write-Host ""
+Write-Host "Listo. Ejecutable en: $root\dist\iPhoneBridge.exe"

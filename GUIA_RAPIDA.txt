@@ -1,0 +1,55 @@
+iPhone → PC Bridge — Guía rápida
+================================
+
+Qué necesitas
+-------------
+- Cable USB (el del iPhone).
+- iPhone 13 Pro Max (iOS 27).
+- El archivo  iPhoneBridge-unsigned.ipa  (se instala UNA sola vez con GBox).
+- El programa       iPhoneBridge.exe       (para la PC).
+- (Opcional, sólo para CONTROLAR) la placa ESP32 ya programada y emparejada.
+
+
+PARTE 1 — Instalar la app en el iPhone (sólo la primera vez)
+------------------------------------------------------------
+1. Abre GBox e inicia sesión con tu certificado de pago.
+2. Instala  iPhoneBridge-unsigned.ipa  desde GBox.
+   GBox la firma; no caduca a los 7 días.
+3. Si el iPhone lo pide, confía en el perfil:
+   Ajustes > General > VPN y gestión de dispositivos.
+
+
+PARTE 2 — Usar el PC (cada vez que quieras ver la pantalla)
+-----------------------------------------------------------
+1. Doble clic en  iPhoneBridge.exe .
+2. Conecta el iPhone por USB, desbloquéalo y pulsa "Confiar en este equipo".
+3. En el iPhone abre la app "iPhone Bridge" y toca el botón redondo de
+   transmisión. Elige "BroadcastExtension" y pulsa "Iniciar transmisión".
+4. En la ventana del PC pulsa "Iniciar todo".
+   Debe aparecer la pantalla del iPhone.
+
+
+PARTE 3 — Controlar con teclado y ratón (opcional, con ESP32)
+-------------------------------------------------------------
+1. Conecta el ESP32 por USB a la PC.
+2. En el iPhone activa:
+   Ajustes > Accesibilidad > Táctil > Asistencia táctil  (activar).
+   Después: Asistencia táctil > Dispositivos > Bluetooth > elige "iPhone Bridge".
+3. En la ventana del PC pulsa  F8  para activar el control.
+   - El ratón mueve el puntero del iPhone.
+   - Clic izquierdo / derecho según el botón.
+   - El teclado escribe en el campo de texto activo del iPhone.
+   - Pulsa  F8  otra vez para salir del modo control.
+
+
+Notas importantes
+-----------------
+- Mantén el iPhone DESBLOQUEADO y con el bloqueo automático desactivado
+  mientras transmites; si se apaga la pantalla, se ve en negro.
+- Si la pantalla sale en negro: desbloquea el iPhone y vuelve a iniciar
+  la transmisión.
+- Si en la lista NO aparece "BroadcastExtension", el certificado de GBox
+  no firmó la extensión de transmisión. En ese caso hay que firmar con
+  una cuenta de Apple Developer (de pago). Avísame y lo resolvemos.
+- El ESP32 se empareja por Bluetooth con el iPhone; el cable ESP32→PC es
+  sólo para enviarle las órdenes.

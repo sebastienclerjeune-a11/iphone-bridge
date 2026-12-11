@@ -2,5 +2,6 @@
 # (PySide6 / PyAV wheels usually lag behind the very newest Python).
 PySide6>=6.6
 av>=12.0
+numpy>=1.24
 pymobiledevice3>=4.0
 pyserial>=3.5

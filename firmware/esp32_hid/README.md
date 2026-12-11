@@ -14,8 +14,9 @@ los reenvía por BLE HID.
 1. Instala el **Arduino IDE 2.x** y el soporte de placas ESP32
    (Boards Manager → busca `esp32` de Espressif).
 2. Library Manager → instala:
-   - **ESP32-BLE-Combo** (Nurrl) — incluye teclado y ratón.
-   - **ArduinoJson** (versión **6.x**).
+   - **ESP32-BLE-Combo** (de **blackketter**) — incluye teclado y ratón.
+     Autor alternativo: `T-vK` (ESP32-BLE-Keyboard + ESP32-BLE-Mouse).
+   - **ArduinoJson** (sirve la 6.x o la 7.x; el sketch soporta ambas).
 3. Abre `esp32_hid.ino`, selecciona tu placa y el puerto, y sube el sketch.
 
 ## 3. Emparejar con el iPhone (una sola vez)
