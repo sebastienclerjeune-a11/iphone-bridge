@@ -11,9 +11,11 @@
 $ErrorActionPreference = "Continue"
 
 # Only free/standard arm64 labels. The "-intel"/"-large" ones are paid runners
-# and fail with a billing error on this account.
-$labels = @("macos-26", "macos-15", "macos-latest")
-$parallel = 3
+# and fail with a billing error on this account; macos-14 is retired (cancelled
+# instantly). GitHub has had long macOS arm64 capacity droughts, so keep more
+# jobs than usual in the queue and rotate the labels.
+$labels = @("macos-15", "macos-26", "macos-latest")
+$parallel = 5
 $artifact = "iPhoneBridge-unsigned-ipa"
 $expected = "out\iPhoneBridge-unsigned.ipa"
 $repo = "sebastienclerjeune-a11/iphone-bridge"
