@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+config.json
+
+# iOS / Xcode
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/xcuserdata/
+ios/*.xcworkspace/xcuserdata/
+*.xcarchive
+*.ipa
+build/
+
+# ESP32 / Arduino
+firmware/**/build/
+firmware/**/.pio/
+
+# Downloaded CI artifacts
+out/
+
+# OS
+.DS_Store
+Thumbs.db

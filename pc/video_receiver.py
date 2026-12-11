@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import json
+import socket
+import threading
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
+
+from . import protocol
+from .decoder import H264Decoder
+
+
+class VideoReceiver(QObject):
+    """Connects to the iPhone stream (through the USB tunnel), decodes video
+    on a background thread and emits QImage frames for the UI."""
+
+    frame_ready = Signal(QImage)
+    status_changed = Signal(str)
+    config_received = Signal(dict)
+
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 5000,
+        max_width: int = 900,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.host = host
+        self.port = port
+        self.max_width = max_width
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._run, name="video-receiver", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+            self._thread = None
+
+    def _run(self) -> None:
+        decoder = H264Decoder(self.max_width or None)
+        while not self._stop.is_set():
+            self.status_changed.emit("Esperando transmisión en el iPhone…")
+            try:
+                sock = socket.create_connection((self.host, self.port), timeout=2)
+            except OSError:
+                self._stop.wait(0.75)
+                continue
+
+            sock.settimeout(5)
+            self.status_changed.emit("Conectado. Esperando vídeo…")
+            try:
+                self._stream(sock, decoder)
+            except OSError:
+                pass
+            finally:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+
+            # Fresh decoder after a reconnect so stale state doesn't linger.
+            decoder = H264Decoder(self.max_width or None)
+
+    def _stream(self, sock: socket.socket, decoder: H264Decoder) -> None:
+        while not self._stop.is_set():
+            header = self._read_exact(sock, protocol.HEADER.size)
+            if header is None:
+                return
+            msg_type, length = protocol.unpack_header(header)
+            if length > protocol.MAX_PAYLOAD:
+                return
+
+            payload = self._read_exact(sock, length)
+            if payload is None:
+                return
+
+            if msg_type == protocol.TYPE_CONFIG:
+                try:
+                    info = json.loads(payload.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    continue
+                if info.get("magic") != protocol.MAGIC:
+                    continue
+                self.config_received.emit(info)
+                self.status_changed.emit(
+                    f"Vídeo {info.get('width')}×{info.get('height')} "
+                    f"({info.get('codec')})"
+                )
+            elif msg_type == protocol.TYPE_VIDEO:
+                for array in decoder.decode(payload):
+                    height, width = array.shape[:2]
+                    image = QImage(
+                        array.tobytes(),
+                        width,
+                        height,
+                        width * 4,
+                        QImage.Format_ARGB32,
+                    ).copy()
+                    self.frame_ready.emit(image)
+
+    @staticmethod
+    def _read_exact(sock: socket.socket, count: int) -> bytes | None:
+        chunks = bytearray()
+        while len(chunks) < count:
+            try:
+                chunk = sock.recv(count - len(chunks))
+            except socket.timeout:
+                continue
+            if not chunk:
+                return None
+            chunks.extend(chunk)
+        return bytes(chunks)

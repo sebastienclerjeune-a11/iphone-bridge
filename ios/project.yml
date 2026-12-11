@@ -1,0 +1,58 @@
+name: iPhoneBridge
+options:
+  bundleIdPrefix: com.example.iphonebridge
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: NO
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+
+targets:
+  iPhoneBridge:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonebridge
+        PRODUCT_NAME: iPhoneBridge
+        INFOPLIST_FILE: App/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - target: BroadcastExtension
+        embed: true
+
+  BroadcastExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BroadcastExtension
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.iphonebridge.broadcast
+        PRODUCT_NAME: BroadcastExtension
+        INFOPLIST_FILE: BroadcastExtension/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+
+schemes:
+  iPhoneBridge:
+    build:
+      targets:
+        iPhoneBridge: all
+    run:
+      config: Debug
+    archive:
+      config: Release

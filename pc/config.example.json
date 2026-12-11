@@ -1,0 +1,11 @@
+{
+  "device_video_port": 5000,
+  "local_video_port": 5000,
+  "host": "127.0.0.1",
+  "tunnel_command": ["pymobiledevice3", "usbmux", "forward", "{local}", "{device}"],
+  "esp32_port": null,
+  "esp32_baud": 115200,
+  "mouse_sensitivity": 1.0,
+  "scroll_step": 1,
+  "max_display_width": 900
+}
