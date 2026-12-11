@@ -1,0 +1,29 @@
+# Codemagic CI: builds the unsigned iOS .ipa on a free macOS M2 machine.
+# Free plan: 500 macOS M2 build minutes per month, no credit card.
+#
+# Usage: connect this repo at https://codemagic.io, pick the "codemagic.yaml"
+# configuration, then "Start new build" and choose the ios-unsigned workflow.
+# The finished .ipa appears under the build's Artifacts.
+workflows:
+  ios-unsigned:
+    name: iPhoneBridge unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        LANG: en_US.UTF-8
+    scripts:
+      - name: Show toolchain
+        script: |
+          xcodebuild -version
+          sw_vers
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Build unsigned IPA
+        script: |
+          bash scripts/build_ipa.sh
+    artifacts:
+      - ios/build/iPhoneBridge-unsigned.ipa
