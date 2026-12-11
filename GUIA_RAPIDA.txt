@@ -29,8 +29,11 @@ PARTE 2 — Usar el PC (cada vez que quieras ver la pantalla)
    Debe aparecer la pantalla del iPhone.
 
 
-PARTE 3 — Controlar con teclado y ratón (opcional, con ESP32)
+PARTE 3 - Controlar con teclado y ratón (opcional, con ESP32)
 -------------------------------------------------------------
+0. La placa ESP32 se programa UNA sola vez. Conéctala a la PC por USB y
+   avísame: yo la flasheo con  iPhoneBridge-esp32.bin .
+   Después de eso ya no hay que volver a programarla.
 1. Conecta el ESP32 por USB a la PC.
 2. En el iPhone activa:
    Ajustes > Accesibilidad > Táctil > Asistencia táctil  (activar).
