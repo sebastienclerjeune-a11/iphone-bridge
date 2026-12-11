@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QImage, QPainter
 from PySide6.QtWidgets import QWidget
@@ -23,6 +25,7 @@ class VideoView(QWidget):
         self._control = False
         self._sensitivity = 1.0
         self._mask = 0
+        self._last_toggle = 0.0
 
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -45,6 +48,12 @@ class VideoView(QWidget):
         return self._control
 
     def toggle_control(self) -> None:
+        # F8 can arrive twice (window shortcut + the view's key handler while
+        # the keyboard is grabbed); ignore duplicates within 250 ms.
+        now = time.monotonic()
+        if now - self._last_toggle < 0.25:
+            return
+        self._last_toggle = now
         self.set_control(not self._control)
 
     def set_control(self, enabled: bool) -> None:
@@ -133,6 +142,12 @@ class VideoView(QWidget):
             self._input.scroll(1 if steps > 0 else -1)
 
     def keyPressEvent(self, event) -> None:
+        # Safety net: while the mouse/keyboard are grabbed the window shortcut
+        # may not fire, and the user must always be able to leave control mode.
+        if event.key() == Qt.Key_F8:
+            self.toggle_control()
+            return
+
         if not self._control or self._input is None:
             super().keyPressEvent(event)
             return

@@ -113,12 +113,20 @@ class VideoReceiver(QObject):
     @staticmethod
     def _read_exact(sock: socket.socket, count: int) -> bytes | None:
         chunks = bytearray()
+        idle = 0
         while len(chunks) < count:
             try:
                 chunk = sock.recv(count - len(chunks))
             except socket.timeout:
+                # The socket timeout is 5 s: after ~20 s of silence the stream
+                # is dead (screen frozen / broadcast stopped). Reconnect instead
+                # of waiting forever with a stuck picture.
+                idle += 1
+                if idle >= 4:
+                    return None
                 continue
             if not chunk:
                 return None
+            idle = 0
             chunks.extend(chunk)
         return bytes(chunks)
