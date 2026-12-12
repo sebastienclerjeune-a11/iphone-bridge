@@ -1,49 +1,29 @@
-# Protocolos
+# Protocolo
 
-## 1. Vídeo (iPhone → PC, por USB)
+La descripción completa y actualizada está en:
 
-- La **Broadcast Extension** abre un servidor TCP en el puerto `5000` dentro del
-  iPhone.
-- En la PC, `usbmuxd` (vía `pymobiledevice3` o `go-ios`) reenvía
-  `127.0.0.1:5000` del PC al puerto `5000` del iPhone. Todo viaja por el cable.
-- La PC se conecta como cliente y lee mensajes con este formato:
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — formato de las tramas, protocolo v2
+  y marcas de tiempo.
+- [`NETWORK.md`](NETWORK.md) — puertos, descubrimiento UDP y handshake
+  autenticado.
+- [`INPUT.md`](INPUT.md) — órdenes de entrada USB y modo ESP32.
+
+## Resumen
+
+Vídeo (USB 5000 y Wi-Fi 5002), big-endian:
 
 ```
-┌──────────┬───────────────────┬─────────────────┐
-│ type u8  │ length u32 (BE)   │ payload         │
-└──────────┴───────────────────┴─────────────────┘
+[1 byte tipo][4 bytes longitud][payload]
+  0x01  H.264 Annex-B (v2: 8 bytes de timestamp Unix ms al principio)
+  0x02  JSON de configuración
 ```
 
-| `type` | Contenido |
-|-------:|-----------|
-| `0x01` | Un *access unit* H.264 en **Annex-B** (`00 00 00 01` + NAL…). |
-| `0x02` | JSON UTF-8 de configuración (una vez por conexión/cambio). |
-
-JSON de configuración:
+Descubrimiento (UDP 5001):
 
 ```json
-{"magic":"ISB1","codec":"h264","width":1170,"height":2532}
+{"magic":"ISB1","type":"discover","v":1}
+{"magic":"ISB1","type":"announce","v":1,"name":"iPhone","port":5002}
 ```
 
-Detalles:
-
-- El codificador usa **H.264 Main**, sin B-frames, keyframe cada ~1 s.
-- Los **SPS/PPS** se reinyectan antes de cada keyframe, así la PC puede
-  engancharse en cualquier momento o reconectar sin reiniciar nada.
-- Límite de seguridad del receptor: 16 MiB por mensaje.
-
-## 2. Entrada (PC → ESP32, por serial USB)
-
-JSON por línea, `115200` baudios:
-
-| Mensaje | Efecto |
-|---------|--------|
-| `{"t":"m","dx":10,"dy":-4}` | Mueve el puntero (relativo, ±127). |
-| `{"t":"b","b":1}` | Estado de botones. bit0=izq, bit1=der, bit2=central. |
-| `{"t":"c","b":1}` | Clic rápido. |
-| `{"t":"s","d":-1}` | Rueda/scroll. |
-| `{"t":"k","txt":"hola"}` | Escribe texto ASCII. |
-| `{"t":"key","k":"ENTER"}` | Tecla especial (`ENTER`, `ESC`, `TAB`, `BACKSPACE`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `DELETE`, `HOME`, `END`, `PAGEUP`, `PAGEDOWN`). |
-
-El ESP32 traduce cada mensaje a reportes **BLE HID** (ratón relativo + teclado),
-que iOS acepta de forma nativa mediante AssistiveTouch.
+Wi-Fi: tras el handshake, cada trama va cifrada con AES-256-GCM y un nonce
+de contador de 96 bits. Ver `NETWORK.md` para el detalle exacto.

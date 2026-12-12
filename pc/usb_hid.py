@@ -5,6 +5,7 @@ import contextlib
 import threading
 import unicodedata
 from collections import deque
+from collections.abc import Iterable
 from typing import Callable
 
 from pymobiledevice3.remote.core_device.hid_service import (
@@ -29,9 +30,22 @@ SPECIAL_KEYS: dict[str, int] = {
     "RIGHT": 0x4F,
     "DELETE": 0x4C,
     "SPACE": 0x2C,
+    "HOME": 0x4A,
+    "END": 0x4D,
+    "PAGEUP": 0x4B,
+    "PAGEDOWN": 0x4E,
+    "INSERT": 0x49,
 }
+for _i in range(1, 13):
+    SPECIAL_KEYS[f"F{_i}"] = 0x3A + (_i - 1)
 
 SHIFT_USAGE = 0xE1
+MODIFIER_USAGES: dict[str, int] = {
+    "CTRL": 0xE0,
+    "SHIFT": 0xE1,
+    "ALT": 0xE2,
+    "GUI": 0xE3,
+}
 
 # The device's US keyboard layout has no ñ/¿/¡, so approximate them.
 _LETTER_FALLBACK = {
@@ -66,6 +80,57 @@ def _clamp(value: float) -> float:
     if value > 1.0:
         return 1.0
     return float(value)
+
+
+def parse_combo(keys: str | Iterable[str]) -> tuple[str, ...]:
+    """Normalizes "CTRL+SHIFT+t" (or a list) into key tokens.
+
+    ``+`` can be a key itself ("CTRL++"), so a trailing empty token means the
+    plus key was typed.
+    """
+    if isinstance(keys, str):
+        parts = keys.split("+")
+        tokens = [part.strip() for part in parts if part.strip()]
+        if len(parts) > 1 and parts[-1].strip() == "":
+            tokens.append("+")
+        return tuple(tokens)
+    return tuple(str(key).strip() for key in keys if str(key).strip())
+
+
+def resolve_token_usages(token: str) -> list[int]:
+    """HID usage(s) for one key token ("CTRL", "F5", "c", "+", "ENTER")."""
+    upper = token.upper()
+    modifier = MODIFIER_USAGES.get(upper)
+    if modifier is not None:
+        return [modifier]
+    usage = SPECIAL_KEYS.get(upper)
+    if usage is not None:
+        return [usage]
+    if len(token) == 1:
+        # Letters map case-insensitively; digits/symbols keep their shift.
+        probe = token.lower() if token.isalpha() else token
+        mapping = ASCII_TO_HID.get(probe)
+        if mapping is not None:
+            code, shift = mapping
+            return [code] + ([SHIFT_USAGE] if shift else [])
+    return []
+
+
+def resolve_combo_usages(keys: str | Iterable[str]) -> list[int]:
+    """Maps key tokens to the HID usages a single keyboard report needs.
+
+    Modifiers come first (the HID convention), then the remaining usages.
+    Letters always use their unshifted usage: ``CTRL+C`` must be Ctrl+C, not
+    Ctrl+Shift+C. Symbols that genuinely need Shift (``+``, ``!``) add it.
+    """
+    modifiers: list[int] = []
+    others: list[int] = []
+    for token in parse_combo(keys):
+        for usage in resolve_token_usages(token):
+            target = modifiers if usage in MODIFIER_USAGES.values() else others
+            if usage not in target:
+                target.append(usage)
+    return modifiers + others
 
 
 class _CommandQueue:
@@ -149,10 +214,11 @@ class UsbHid:
         self._tunnel = None
         self._rsd = None
         self._indigo: IndigoHIDService | None = None
-        self._kb = None
+        self._kb: contextlib.AsyncExitStack | None = None
         self._kb_stack: contextlib.AsyncExitStack | None = None
         self._kb_service_id: int | None = None
         self._kb_failed = False
+        self._held: set[int] = set()
 
         # Last pointer position (device coordinates) for gesture helpers.
         self._px = 0.5
@@ -221,7 +287,7 @@ class UsbHid:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001
-                if name in ("type", "key", "type_batch"):
+                if name in ("type", "key", "type_batch", "combo", "keydown", "keyup", "release_all"):
                     # A broken keyboard session must not kill mouse control.
                     self._kb_failed = True
                     self._status(f"Teclado USB no disponible: {exc}")
@@ -245,6 +311,14 @@ class UsbHid:
             await self._type(*args)
         elif name == "key":
             await self._special_key(*args)
+        elif name == "combo":
+            await self._combo(*args)
+        elif name == "keydown":
+            await self._key_down(*args)
+        elif name == "keyup":
+            await self._key_up(*args)
+        elif name == "release_all":
+            await self._release_all()
         elif name == "tap":
             await self._press(args[0], args[1], 0.05)
 
@@ -307,6 +381,7 @@ class UsbHid:
             await self._connect_forever()
 
     async def _teardown(self) -> None:
+        await self._release_all()
         await self._close_keyboard()
         service, self._indigo = self._indigo, None
         if service is not None:
@@ -388,6 +463,21 @@ class UsbHid:
     def special_key(self, name: str) -> None:
         self._queue.put("key", (name.upper(),))
 
+    def combo(self, keys: str | Iterable[str]) -> None:
+        """Press a combination at once, e.g. ``combo("CTRL+C")``."""
+        self._queue.put("combo", (parse_combo(keys),))
+
+    def key_down(self, name: str) -> None:
+        """Hold a key/modifier until :meth:`key_up` or :meth:`release_all`."""
+        self._queue.put("keydown", (name.upper(),))
+
+    def key_up(self, name: str) -> None:
+        self._queue.put("keyup", (name.upper(),))
+
+    def release_all(self) -> None:
+        """Release every held key and modifier (stuck-key safety net)."""
+        self._queue.put("release_all", ())
+
     async def _ensure_keyboard(self) -> None:
         if self._kb_service_id is not None:
             return
@@ -409,14 +499,49 @@ class UsbHid:
         self._kb_stack = stack
         self._kb_service_id = service_id
 
-    async def _send_usage(self, usage: int, shift: bool = False) -> None:
+    async def _send_report(self, codes: Iterable[int]) -> None:
         await self._ensure_keyboard()
         assert self._kb is not None and self._kb_service_id is not None
+        # Always send the complete held set; the report is delta-less.
+        await self._kb.send_keyboard(
+            self._kb_service_id, [code for code in codes]
+        )
+
+    async def _send_usage(self, usage: int, shift: bool = False) -> None:
         codes = [usage] + ([SHIFT_USAGE] if shift else [])
-        await self._kb.send_keyboard(self._kb_service_id, codes)
+        await self._send_report(codes)
         await asyncio.sleep(0.012)
-        await self._kb.send_keyboard(self._kb_service_id, ())
+        # Restore any modifier the user is physically holding (key_down).
+        await self._send_report(sorted(self._held))
         await asyncio.sleep(0.012)
+
+    async def _combo(self, keys: tuple[str, ...]) -> None:
+        codes = resolve_combo_usages(keys)
+        if not codes:
+            return
+        await self._send_report(codes)
+        await asyncio.sleep(0.02)
+        await self._send_report(sorted(self._held))
+        await asyncio.sleep(0.012)
+
+    async def _key_down(self, name: str) -> None:
+        additions = resolve_token_usages(name)
+        if not additions:
+            return
+        self._held.update(additions)
+        await self._send_report(sorted(self._held))
+
+    async def _key_up(self, name: str) -> None:
+        for usage in resolve_token_usages(name):
+            self._held.discard(usage)
+        await self._send_report(sorted(self._held))
+
+    async def _release_all(self) -> None:
+        self._held.clear()
+        if self._kb_service_id is None:
+            return
+        with contextlib.suppress(Exception):
+            await self._send_report(())
 
     async def _type(self, text: str) -> None:
         for char in _plain(text):

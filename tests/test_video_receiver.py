@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import socket
+import time
 
 import numpy as np
 
@@ -88,3 +89,54 @@ def test_stream_rejects_oversized_payload(qapp):
     finally:
         left.close()
         right.close()
+
+
+def test_stream_keeps_latest_frame(qapp):
+    receiver = VideoReceiver()
+    decoder = _StubDecoder()
+    left, right = socket.socketpair()
+    try:
+        right.sendall(
+            protocol.pack(protocol.TYPE_CONFIG, b'{"magic": "ISB1", "width": 4, "height": 4}')
+            + protocol.pack(protocol.TYPE_VIDEO, b"first")
+            + protocol.pack(protocol.TYPE_VIDEO, b"second")
+        )
+        right.shutdown(socket.SHUT_WR)
+        receiver._stream(left, decoder)
+    finally:
+        left.close()
+        right.close()
+
+    generation, image = receiver.take_latest()
+    assert image is not None
+    assert generation == 2
+    assert receiver.snapshot()["frames"] == 2
+
+
+def test_protocol_v2_timestamps_are_stripped_and_measured(qapp):
+    receiver = VideoReceiver()
+    decoder = _StubDecoder()
+    now_ms = int(time.time() * 1000)
+    config = (
+        b'{"magic": "ISB1", "proto": 2, "serverNowMs": %d, '
+        b'"width": 4, "height": 4}' % now_ms
+    )
+    video = now_ms.to_bytes(8, "big") + b"\x00\x00\x00\x01frame"
+    left, right = socket.socketpair()
+    try:
+        right.sendall(
+            protocol.pack(protocol.TYPE_CONFIG, config)
+            + protocol.pack(protocol.TYPE_VIDEO, video)
+        )
+        right.shutdown(socket.SHUT_WR)
+        receiver._stream(left, decoder)
+    finally:
+        left.close()
+        right.close()
+
+    assert decoder.payloads == [b"\x00\x00\x00\x01frame"]
+    snapshot = receiver.snapshot()
+    assert snapshot["frames"] == 1
+    assert snapshot["latency_ms"] is not None
+    assert snapshot["width"] == 4
+

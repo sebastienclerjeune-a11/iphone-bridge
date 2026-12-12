@@ -1,8 +1,20 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+
+def config_path() -> Path:
+    """Writable per-user config location (Program Files is read-only)."""
+    override = os.environ.get("IPHONEBRIDGE_CONFIG")
+    if override:
+        return Path(override)
+    base = os.environ.get("LOCALAPPDATA")
+    if base:
+        return Path(base) / "iPhoneBridge" / "config.json"
+    return Path("config.json")
 
 
 @dataclass
@@ -14,6 +26,10 @@ class Config:
     # Local port on the PC that usbmuxd forwards to the iPhone.
     local_video_port: int = 5000
     host: str = "127.0.0.1"
+
+    # Wi-Fi streaming (video only; control requires USB).
+    wifi_host: str = ""
+    wifi_port: int = 5002
 
     # Optional UDID. None = the first iPhone found.
     device_serial: str | None = None
@@ -53,5 +69,21 @@ class Config:
             return cls(**{k: v for k, v in data.items() if k in known})
         return cls()
 
-    def save(self, path: str | Path = "config.json") -> None:
-        Path(path).write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+    @classmethod
+    def load_default(cls) -> "Config":
+        """Loads the per-user config, importing an old local one if present."""
+        target = config_path()
+        if target.exists():
+            return cls.load(target)
+        legacy = Path("config.json")
+        if legacy.exists():
+            try:
+                return cls.load(legacy)
+            except (OSError, ValueError):
+                pass
+        return cls()
+
+    def save(self, path: str | Path | None = None) -> None:
+        target = Path(path) if path is not None else config_path()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")

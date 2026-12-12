@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 1, 0, 0),
+    prodvers=(1, 1, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -18,12 +18,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'iPhoneBridge'),
             StringStruct('FileDescription', 'iPhoneBridge - iPhone screen mirroring and control'),
-            StringStruct('FileVersion', '1.0.0.0'),
+            StringStruct('FileVersion', '1.1.0.0'),
             StringStruct('InternalName', 'iPhoneBridge'),
             StringStruct('LegalCopyright', 'Copyright (c) 2026 iPhoneBridge'),
             StringStruct('OriginalFilename', 'iPhoneBridge.exe'),
             StringStruct('ProductName', 'iPhoneBridge'),
-            StringStruct('ProductVersion', '1.0.0')
+            StringStruct('ProductVersion', '1.1.0')
           ]
         )
       ]

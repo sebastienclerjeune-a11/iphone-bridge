@@ -1,10 +1,33 @@
 from __future__ import annotations
 
+import contextlib
 import time
 
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
+
+# Qt keys that do not produce printable text but map to HID usages.
+_SPECIAL_KEYS: dict[int, str] = {
+    Qt.Key_Return: "ENTER",
+    Qt.Key_Enter: "ENTER",
+    Qt.Key_Backspace: "BACKSPACE",
+    Qt.Key_Tab: "TAB",
+    Qt.Key_Escape: "ESC",
+    Qt.Key_Up: "UP",
+    Qt.Key_Down: "DOWN",
+    Qt.Key_Left: "LEFT",
+    Qt.Key_Right: "RIGHT",
+    Qt.Key_Delete: "DELETE",
+    Qt.Key_Space: "SPACE",
+    Qt.Key_Home: "HOME",
+    Qt.Key_End: "END",
+    Qt.Key_PageUp: "PAGEUP",
+    Qt.Key_PageDown: "PAGEDOWN",
+    Qt.Key_Insert: "INSERT",
+}
+for _i in range(1, 13):
+    _SPECIAL_KEYS[getattr(Qt, f"Key_F{_i}")] = f"F{_i}"
 
 
 class VideoView(QWidget):
@@ -145,14 +168,26 @@ class VideoView(QWidget):
 
     # ---- relative (ESP32) input -----------------------------------------
     def _recenter(self) -> None:
-        from PySide6.QtGui import QCursor
-
         QCursor.setPos(self.mapToGlobal(self.rect().center()))
 
     def _release_buttons(self) -> None:
         if self._input is not None and self._mask:
             self._mask = 0
             self._input.buttons(0)
+
+    def release_inputs(self) -> None:
+        """Return the phone to a neutral state (no stuck finger or key)."""
+        if self._input is None:
+            return
+        if self._dragging:
+            self._dragging = False
+            with contextlib.suppress(Exception):
+                self._input.touch_up(*self._pointer)
+        with contextlib.suppress(Exception):
+            self._release_buttons()
+        if hasattr(self._input, "release_all"):
+            with contextlib.suppress(Exception):
+                self._input.release_all()
 
     # ---- input events ---------------------------------------------------
     def enterEvent(self, event) -> None:
@@ -164,6 +199,16 @@ class VideoView(QWidget):
         self._inside = False
         self.update()
         super().leaveEvent(event)
+
+    def focusOutEvent(self, event) -> None:
+        # Alt+Tab or clicking another window must never leave a finger down
+        # or a modifier stuck on the iPhone.
+        self.release_inputs()
+        super().focusOutEvent(event)
+
+    def hideEvent(self, event) -> None:
+        self.release_inputs()
+        super().hideEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
         if self._input is None:
@@ -187,8 +232,6 @@ class VideoView(QWidget):
 
         if not self._control:
             return
-
-        from PySide6.QtGui import QCursor
 
         center = self.mapToGlobal(self.rect().center())
         pos = QCursor.pos()
@@ -269,31 +312,76 @@ class VideoView(QWidget):
         # Safety net: while the mouse/keyboard are grabbed the window shortcut
         # may not fire, and the user must always be able to leave control mode.
         if event.key() == Qt.Key_F8 and not self._absolute:
-            self.toggle_control()
+            # Auto-repeat must not toggle control on and off dozens of times.
+            if not event.isAutoRepeat():
+                self.toggle_control()
             return
 
         if self._input is None or not (self._control or self._absolute):
             super().keyPressEvent(event)
             return
 
-        special = {
-            Qt.Key_Return: "ENTER",
-            Qt.Key_Enter: "ENTER",
-            Qt.Key_Backspace: "BACKSPACE",
-            Qt.Key_Tab: "TAB",
-            Qt.Key_Escape: "ESC",
-            Qt.Key_Up: "UP",
-            Qt.Key_Down: "DOWN",
-            Qt.Key_Left: "LEFT",
-            Qt.Key_Right: "RIGHT",
-            Qt.Key_Delete: "DELETE",
-            Qt.Key_Space: "SPACE",
-        }
-        if event.key() in special:
-            if not event.isAutoRepeat():
-                self._input.special_key(special[event.key()])
+        modifiers = event.modifiers()
+        command = modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+
+        # Shortcuts are atomic: holding Ctrl+C must not fire the combo 30
+        # times per second. Plain keys (Backspace, arrows, letters) do repeat,
+        # just like on a real keyboard.
+        if event.isAutoRepeat() and command:
+            event.accept()
+            return
+
+        # Ctrl/Alt/Command shortcuts must reach the iPhone as a real combo
+        # (Ctrl+C, Alt+Tab…), not as the raw control character Qt reports.
+        if command:
+            token = self._key_token(event)
+            mods = self._modifier_names(modifiers)
+            if token and mods and hasattr(self._input, "combo"):
+                self._input.combo([*mods, token])
+            event.accept()
+            return
+
+        special = _SPECIAL_KEYS.get(event.key())
+        if special is not None:
+            if modifiers & Qt.ShiftModifier and hasattr(self._input, "combo"):
+                self._input.combo(["SHIFT", special])
+            else:
+                self._input.special_key(special)
+            event.accept()
             return
 
         text = event.text()
         if text and text.isprintable():
             self._input.type_text(text)
+            event.accept()
+            return
+
+        super().keyPressEvent(event)
+
+    # ---- key helpers ----------------------------------------------------
+    @staticmethod
+    def _modifier_names(modifiers) -> list[str]:
+        names: list[str] = []
+        if modifiers & Qt.ControlModifier:
+            names.append("CTRL")
+        if modifiers & Qt.ShiftModifier:
+            names.append("SHIFT")
+        if modifiers & Qt.AltModifier:
+            names.append("ALT")
+        if modifiers & Qt.MetaModifier:
+            names.append("GUI")
+        return names
+
+    @staticmethod
+    def _key_token(event) -> str | None:
+        key = event.key()
+        if key in _SPECIAL_KEYS:
+            return _SPECIAL_KEYS[key]
+        if Qt.Key_A <= key <= Qt.Key_Z:
+            return chr(ord("A") + key - Qt.Key_A)
+        if Qt.Key_0 <= key <= Qt.Key_9:
+            return chr(ord("0") + key - Qt.Key_0)
+        text = event.text()
+        if text and len(text) == 1 and text.isprintable():
+            return text
+        return None
