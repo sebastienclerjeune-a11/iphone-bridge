@@ -28,6 +28,15 @@ if "--selftest" in sys.argv:
     # This is the import chain that used to crash the frozen .exe with
     # "No package metadata was found for pyimg4".
     check("usb_hid", lambda: __import__("pc.usb_hid", fromlist=["x"]))
+    check("app_module", lambda: __import__("pc.app", fromlist=["x"]))
+
+    def check_assets():
+        from pc.resources import asset_path
+
+        if not asset_path("iPhoneBridge.png").exists():
+            raise RuntimeError("icon asset missing")
+
+    check("assets", check_assets)
     if failures:
         lines.append(f"RESULT: FAIL ({failures})")
     else:

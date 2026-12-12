@@ -14,9 +14,11 @@ ios/*.xcworkspace/xcuserdata/
 *.ipa
 build/
 dist/
+release/
 *.spec
 selftest.txt
 iPhoneBridge_error.log
+*.log
 
 # ESP32 / Arduino
 firmware/**/build/

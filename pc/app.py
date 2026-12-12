@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import logging
 import sys
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -16,7 +17,10 @@ from PySide6.QtWidgets import (
 
 from .config import Config
 from .input_bridge import Esp32Input
+from .logging_setup import install_excepthook, log_path, setup_logging
+from .resources import asset_path
 from .usb_tunnel import UsbTunnel
+from .version import __version__
 from .video_receiver import VideoReceiver
 from .video_view import VideoView
 
@@ -31,7 +35,8 @@ class MainWindow(QMainWindow):
         self.input: Esp32Input | None = None
         self.usb = None
 
-        self.setWindowTitle("iPhone → PC Bridge")
+        self.setWindowTitle(f"iPhoneBridge {__version__}")
+        self.setWindowIcon(QIcon(str(asset_path("iPhoneBridge.png"))))
         self.resize(520, 920)
 
         self.view = VideoView()
@@ -193,9 +198,20 @@ class MainWindow(QMainWindow):
 
 
 def run() -> int:
+    setup_logging()
+    install_excepthook()
+    logging.getLogger("iphonebridge").info(
+        "Starting iPhoneBridge %s (frozen=%s)", __version__, getattr(sys, "frozen", False)
+    )
     try:
         app = QApplication(sys.argv)
-        app.setApplicationName("iPhone PC Bridge")
+        app.setApplicationName("iPhoneBridge")
+        app.setApplicationDisplayName("iPhoneBridge")
+        app.setApplicationVersion(__version__)
+        app.setOrganizationName("iPhoneBridge")
+        icon = asset_path("iPhoneBridge.png")
+        if icon.exists():
+            app.setWindowIcon(QIcon(str(icon)))
         config = Config.load()
         window = MainWindow(config)
         window.show()
@@ -208,18 +224,47 @@ def run() -> int:
 def _report_startup_error() -> None:
     """A windowed .exe has no console: log the traceback and show a dialog."""
     import os
+    import tempfile
     import traceback
+    from pathlib import Path
 
     text = traceback.format_exc()
-    base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else "."
+    logging.getLogger("iphonebridge").critical("Startup failed\n%s", text)
+
+    locations: list[Path] = []
     try:
-        with open(os.path.join(base, "iPhoneBridge_error.log"), "w", encoding="utf-8") as fh:
-            fh.write(text)
-    except OSError:
+        locations.append(log_path().with_name("iPhoneBridge_error.log"))
+    except Exception:
         pass
+    try:
+        base = (
+            Path(sys.executable).parent
+            if getattr(sys, "frozen", False)
+            else Path.cwd()
+        )
+        locations.append(base / "iPhoneBridge_error.log")
+    except Exception:
+        pass
+    locations.append(Path(tempfile.gettempdir()) / "iPhoneBridge_error.log")
+
+    for target in locations:
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            break
+        except OSError:
+            continue
+
     try:
         from PySide6.QtWidgets import QMessageBox
 
-        QMessageBox.critical(None, "iPhone Bridge", "No se pudo iniciar:\n\n" + text)
+        QMessageBox.critical(
+            None,
+            "iPhoneBridge",
+            "No se pudo iniciar iPhoneBridge:\n\n"
+            + text
+            + "\n\nRegistro: "
+            + str(locations[0]),
+        )
     except Exception:
         pass
