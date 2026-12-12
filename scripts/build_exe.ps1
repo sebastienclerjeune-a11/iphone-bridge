@@ -32,7 +32,11 @@ Start-Sleep -Seconds 1
     --onefile `
     --windowed `
     --collect-all pymobiledevice3 `
+    --collect-all pmd_pytcp `
+    --collect-all pmd_net_addr `
+    --collect-all pmd_net_proto `
     --collect-all av `
+    --copy-metadata pyimg4 `
     --hidden-import "serial.tools.list_ports" `
     @excludeArgs `
     run_pc.py

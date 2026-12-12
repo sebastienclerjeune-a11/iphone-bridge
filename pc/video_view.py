@@ -2,18 +2,21 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QRect, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QImage, QPainter
+from PySide6.QtCore import QPoint, QRect, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 
 class VideoView(QWidget):
-    """Shows decoded frames and, in control mode, turns the PC mouse/keyboard
-    into relative pointer + key events for the iPhone.
+    """Shows decoded frames and turns the PC mouse/keyboard into iPhone input.
 
-    Control mode is a "captured" mode: the PC cursor is hidden and recentered
-    constantly so that relative movement is sent to the iPhone. Press F8 to
-    enter/leave it.
+    Two input styles are supported:
+
+    * **Absolute** (USB HID): the PC cursor is the iPhone finger. Moving over
+      the video moves a pointer, pressing touches there, dragging drags and
+      the wheel swipes. The PC cursor stays visible, like a remote desktop.
+    * **Relative** (ESP32 fallback): a captured mode that hides and recenters
+      the PC cursor and sends relative movement. F8 toggles it.
     """
 
     control_changed = Signal(bool)
@@ -23,9 +26,13 @@ class VideoView(QWidget):
         self._image: QImage | None = None
         self._input = None
         self._control = False
+        self._absolute = False
         self._sensitivity = 1.0
         self._mask = 0
         self._last_toggle = 0.0
+        self._pointer = (0.5, 0.5)
+        self._inside = False
+        self._dragging = False
 
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -37,15 +44,36 @@ class VideoView(QWidget):
         self._image = image
         self.update()
 
-    def set_input(self, esp) -> None:
-        self._input = esp
+    def set_input(self, device) -> None:
+        self._input = device
 
     def set_sensitivity(self, value: float) -> None:
         self._sensitivity = max(0.1, float(value))
 
     @property
+    def absolute(self) -> bool:
+        return self._absolute
+
+    def set_absolute(self, enabled: bool) -> None:
+        """Switch between absolute (USB) and relative (ESP32) mouse input."""
+        if enabled == self._absolute:
+            return
+        self._absolute = enabled
+        if enabled:
+            if self._control:
+                self.set_control(False)
+            self.setCursor(Qt.ArrowCursor)
+            self.setToolTip(
+                "Control USB: mueve el ratón sobre el vídeo. Clic = tocar, "
+                "arrastrar = deslizar, rueda = desplazar. Escribe con el teclado."
+            )
+        else:
+            self.unsetCursor()
+            self.setToolTip("")
+
+    @property
     def control_enabled(self) -> bool:
-        return self._control
+        return self._control or self._absolute
 
     def toggle_control(self) -> None:
         # F8 can arrive twice (window shortcut + the view's key handler while
@@ -75,6 +103,25 @@ class VideoView(QWidget):
 
         self.control_changed.emit(enabled)
 
+    # ---- geometry -------------------------------------------------------
+    def _image_rect(self) -> QRect:
+        if self._image is None:
+            return self.rect()
+        scaled = self._image.size().scaled(self.size(), Qt.KeepAspectRatio)
+        x = (self.width() - scaled.width()) // 2
+        y = (self.height() - scaled.height()) // 2
+        return QRect(x, y, scaled.width(), scaled.height())
+
+    def _normalized(self, pos: QPoint) -> tuple[float, float] | None:
+        rect = self._image_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return None
+        nx = (pos.x() - rect.x()) / rect.width()
+        ny = (pos.y() - rect.y()) / rect.height()
+        if not (0.0 <= nx <= 1.0 and 0.0 <= ny <= 1.0):
+            return None
+        return nx, ny
+
     # ---- painting -------------------------------------------------------
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -85,13 +132,21 @@ class VideoView(QWidget):
             painter.drawText(self.rect(), Qt.AlignCenter, "Sin vídeo")
             return
 
-        scaled = self._image.size().scaled(self.size(), Qt.KeepAspectRatio)
-        x = (self.width() - scaled.width()) // 2
-        y = (self.height() - scaled.height()) // 2
-        painter.drawImage(QRect(x, y, scaled.width(), scaled.height()), self._image)
+        rect = self._image_rect()
+        painter.drawImage(rect, self._image)
 
-    # ---- input ----------------------------------------------------------
+        if self._absolute and self._inside:
+            x = rect.x() + int(self._pointer[0] * rect.width())
+            y = rect.y() + int(self._pointer[1] * rect.height())
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.setPen(QPen(QColor(255, 255, 255, 200), 2))
+            painter.setBrush(QColor(0, 0, 0, 90))
+            painter.drawEllipse(QPoint(x, y), 9, 9)
+
+    # ---- relative (ESP32) input -----------------------------------------
     def _recenter(self) -> None:
+        from PySide6.QtGui import QCursor
+
         QCursor.setPos(self.mapToGlobal(self.rect().center()))
 
     def _release_buttons(self) -> None:
@@ -99,9 +154,41 @@ class VideoView(QWidget):
             self._mask = 0
             self._input.buttons(0)
 
+    # ---- input events ---------------------------------------------------
+    def enterEvent(self, event) -> None:
+        self._inside = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._inside = False
+        self.update()
+        super().leaveEvent(event)
+
     def mouseMoveEvent(self, event) -> None:
-        if not self._control or self._input is None:
+        if self._input is None:
             return
+
+        if self._absolute:
+            point = self._normalized(event.position().toPoint())
+            if point is not None:
+                self._pointer = point
+                if self._dragging:
+                    self._input.touch_move(*point)
+            elif self._dragging:
+                # Dragging past the edge: keep the finger at the border.
+                rect = self._image_rect()
+                nx = min(1.0, max(0.0, (event.position().x() - rect.x()) / rect.width()))
+                ny = min(1.0, max(0.0, (event.position().y() - rect.y()) / rect.height()))
+                self._pointer = (nx, ny)
+                self._input.touch_move(nx, ny)
+            self.update()
+            return
+
+        if not self._control:
+            return
+
+        from PySide6.QtGui import QCursor
 
         center = self.mapToGlobal(self.rect().center())
         pos = QCursor.pos()
@@ -113,7 +200,24 @@ class VideoView(QWidget):
             self._recenter()
 
     def mousePressEvent(self, event) -> None:
-        if not self._control or self._input is None:
+        if self._input is None:
+            return
+
+        if self._absolute:
+            self.setFocus()
+            point = self._normalized(event.position().toPoint())
+            if point is None:
+                return
+            self._pointer = point
+            if event.button() == Qt.LeftButton:
+                self._dragging = True
+                self._input.touch_down(*point)
+            elif event.button() == Qt.RightButton:
+                # iOS has no right click: use it as long-press (context menu).
+                self._input.press(point[0], point[1], 0.7)
+            return
+
+        if not self._control:
             return
         if event.button() == Qt.LeftButton:
             self._mask |= 1
@@ -124,7 +228,17 @@ class VideoView(QWidget):
         self._input.buttons(self._mask)
 
     def mouseReleaseEvent(self, event) -> None:
-        if not self._control or self._input is None:
+        if self._input is None:
+            return
+
+        if self._absolute:
+            if event.button() == Qt.LeftButton and self._dragging:
+                self._dragging = False
+                point = self._normalized(event.position().toPoint())
+                self._input.touch_up(*(point or self._pointer))
+            return
+
+        if not self._control:
             return
         if event.button() == Qt.LeftButton:
             self._mask &= ~1
@@ -135,20 +249,30 @@ class VideoView(QWidget):
         self._input.buttons(self._mask)
 
     def wheelEvent(self, event) -> None:
-        if not self._control or self._input is None:
+        if self._input is None:
             return
         steps = event.angleDelta().y() / 120.0
-        if steps:
+        if not steps:
+            return
+
+        if self._absolute:
+            point = self._normalized(event.position().toPoint()) or self._pointer
+            self._pointer = point
+            # Wheel up (positive) pulls the content down, like dragging down.
+            self._input.scroll(point[0], point[1], 1 if steps > 0 else -1)
+            return
+
+        if self._control:
             self._input.scroll(1 if steps > 0 else -1)
 
     def keyPressEvent(self, event) -> None:
         # Safety net: while the mouse/keyboard are grabbed the window shortcut
         # may not fire, and the user must always be able to leave control mode.
-        if event.key() == Qt.Key_F8:
+        if event.key() == Qt.Key_F8 and not self._absolute:
             self.toggle_control()
             return
 
-        if not self._control or self._input is None:
+        if self._input is None or not (self._control or self._absolute):
             super().keyPressEvent(event)
             return
 
@@ -163,6 +287,7 @@ class VideoView(QWidget):
             Qt.Key_Left: "LEFT",
             Qt.Key_Right: "RIGHT",
             Qt.Key_Delete: "DELETE",
+            Qt.Key_Space: "SPACE",
         }
         if event.key() in special:
             if not event.isAutoRepeat():
@@ -172,6 +297,3 @@ class VideoView(QWidget):
         text = event.text()
         if text and text.isprintable():
             self._input.type_text(text)
-
-    def keyReleaseEvent(self, event) -> None:
-        super().keyReleaseEvent(event)

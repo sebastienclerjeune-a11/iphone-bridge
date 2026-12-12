@@ -4,19 +4,34 @@ import sys
 # Hidden self-test used by the packaging step: verifies that the heavy,
 # dynamically-imported parts work *inside* the frozen .exe.
 if "--selftest" in sys.argv:
+    failures = 0
+
+    def check(label, fn):
+        global failures
+        try:
+            fn()
+        except Exception as exc:  # pragma: no cover - diagnostic path
+            failures += 1
+            lines.append(f"{label}: ERROR {exc!r}")
+        else:
+            lines.append(f"{label}: ok")
+
     lines = []
-    try:
-        from pymobiledevice3 import usbmux  # noqa: F401
-        lines.append("pymobiledevice3: ok")
-        from pymobiledevice3.tcp_forwarder import UsbmuxTcpForwarder  # noqa: F401
-        lines.append("tcp_forwarder: ok")
-        from pc.decoder import H264Decoder
-        H264Decoder(160).decode(b"")
-        lines.append("decoder: ok")
-        from pc.usb_tunnel import UsbTunnel  # noqa: F401
-        lines.append("usb_tunnel: ok")
-    except Exception as exc:  # pragma: no cover - diagnostic path
-        lines.append(f"ERROR: {exc!r}")
+    check("pymobiledevice3", lambda: __import__("pymobiledevice3.usbmux"))
+    check(
+        "tcp_forwarder",
+        lambda: __import__("pymobiledevice3.tcp_forwarder", fromlist=["x"]),
+    )
+    check("pyimg4_metadata", lambda: __import__("importlib.metadata", fromlist=["x"]).version("pyimg4"))
+    check("decoder", lambda: __import__("pc.decoder", fromlist=["x"]).H264Decoder(160).decode(b""))
+    check("usb_tunnel", lambda: __import__("pc.usb_tunnel", fromlist=["x"]))
+    # This is the import chain that used to crash the frozen .exe with
+    # "No package metadata was found for pyimg4".
+    check("usb_hid", lambda: __import__("pc.usb_hid", fromlist=["x"]))
+    if failures:
+        lines.append(f"RESULT: FAIL ({failures})")
+    else:
+        lines.append("RESULT: PASS")
     target = os.path.join(os.path.dirname(sys.executable), "selftest.txt")
     try:
         with open(target, "w", encoding="utf-8") as fh:

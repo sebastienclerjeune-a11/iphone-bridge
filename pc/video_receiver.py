@@ -83,6 +83,7 @@ class VideoReceiver(QObject):
     def _stream(self, sock: socket.socket, decoder: H264Decoder) -> bool:
         """Decode until the stream ends. Returns True if any data arrived."""
         got_data = False
+        announced = False
         while not self._stop.is_set():
             header = self._read_exact(sock, protocol.HEADER.size)
             if header is None:
@@ -119,6 +120,9 @@ class VideoReceiver(QObject):
                         QImage.Format_ARGB32,
                     ).copy()
                     self.frame_ready.emit(image)
+                    if not announced:
+                        announced = True
+                        self.status_changed.emit("Vídeo en directo")
         return got_data
 
     @staticmethod

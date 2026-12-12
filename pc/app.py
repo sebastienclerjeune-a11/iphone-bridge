@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,10 +22,14 @@ from .video_view import VideoView
 
 
 class MainWindow(QMainWindow):
+    usb_status = Signal(str)
+    usb_ready = Signal(bool)
+
     def __init__(self, config: Config):
         super().__init__()
         self.config = config
         self.input: Esp32Input | None = None
+        self.usb = None
 
         self.setWindowTitle("iPhone → PC Bridge")
         self.resize(520, 920)
@@ -37,17 +41,21 @@ class MainWindow(QMainWindow):
         self.status.setWordWrap(True)
         self.status.setStyleSheet("color: #c8c8d0;")
 
+        self.usb_label = QLabel("Control USB: sin conectar")
+        self.usb_label.setWordWrap(True)
+        self.usb_label.setStyleSheet("color: #8a8a99;")
+
         self.btn_all = QPushButton("Iniciar todo")
         self.btn_tunnel = QPushButton("Túnel USB")
         self.btn_video = QPushButton("Vídeo")
-        self.btn_input = QPushButton("ESP32")
-        self.btn_control = QPushButton("Control (F8)")
+        self.btn_input = QPushButton("Control USB")
+        self.btn_control = QPushButton("Reconectar control")
 
         self.btn_all.clicked.connect(self.start_all)
         self.btn_tunnel.clicked.connect(self.open_tunnel)
         self.btn_video.clicked.connect(self.connect_video)
-        self.btn_input.clicked.connect(self.connect_input)
-        self.btn_control.clicked.connect(self.view.toggle_control)
+        self.btn_input.clicked.connect(self.connect_usb)
+        self.btn_control.clicked.connect(self.reconnect_usb)
 
         grid = QGridLayout()
         grid.addWidget(self.btn_all, 0, 0, 1, 2)
@@ -57,8 +65,9 @@ class MainWindow(QMainWindow):
         grid.addWidget(self.btn_control, 2, 1)
 
         hint = QLabel(
-            "F8: entrar/salir del modo control. En modo control el cursor del PC "
-            "queda oculto y mueve el puntero del iPhone."
+            "Mueve el ratón sobre el vídeo: clic = tocar, arrastrar = deslizar, "
+            "rueda = desplazar. El teclado del PC escribe en el iPhone. "
+            "Todo va por el cable USB."
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #7f7f8c; font-size: 11px;")
@@ -68,6 +77,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.view, 1)
         layout.addLayout(grid)
         layout.addWidget(self.status)
+        layout.addWidget(self.usb_label)
         layout.addWidget(hint)
         self.setCentralWidget(central)
 
@@ -81,9 +91,12 @@ class MainWindow(QMainWindow):
         self.receiver.status_changed.connect(self.status.setText)
         self.view.control_changed.connect(self.on_control_changed)
 
+        self.usb_status.connect(self.on_usb_status)
+        self.usb_ready.connect(self.on_usb_ready)
+
         # F8 works from anywhere in the window, not only when the video has focus.
         self.f8 = QShortcut(QKeySequence(Qt.Key_F8), self)
-        self.f8.activated.connect(self.view.toggle_control)
+        self.f8.activated.connect(self.toggle_relative_control)
 
     # ---- actions --------------------------------------------------------
     def start_all(self) -> None:
@@ -97,11 +110,8 @@ class MainWindow(QMainWindow):
         self.receiver.start()
         messages.append("Buscando vídeo…")
 
-        try:
-            self.connect_input()
-            messages.append("ESP32 conectado")
-        except Exception as exc:
-            messages.append(f"ESP32: {exc} (puedes ver la pantalla igual)")
+        self.connect_usb()
+        messages.append("Conectando control USB…")
 
         self.status.setText("  ·  ".join(messages))
 
@@ -120,20 +130,63 @@ class MainWindow(QMainWindow):
             "Buscando vídeo… (inicia la transmisión desde la app del iPhone)"
         )
 
+    def connect_usb(self) -> None:
+        if self.usb is not None and self.usb.connected:
+            return
+        if self.usb is None:
+            try:
+                from .usb_hid import UsbHid
+            except Exception as exc:  # noqa: BLE001 - show it instead of crashing
+                self.usb_label.setText(f"Control USB no disponible: {exc}")
+                return
+            self.usb = UsbHid(
+                serial=self.config.device_serial,
+                on_status=self.usb_status.emit,
+                on_ready=self.usb_ready.emit,
+            )
+        self.view.set_absolute(True)
+        self.view.set_input(self.usb)
+        self.usb_label.setText("Control USB: conectando…")
+        self.usb.start()
+
+    def reconnect_usb(self) -> None:
+        if self.usb is not None:
+            self.usb.close()
+            self.usb = None
+        self.connect_usb()
+
     def connect_input(self) -> None:
+        """ESP32 fallback (relative pointer over Bluetooth HID)."""
         if self.input is not None and self.input.connected:
             return
         self.input = Esp32Input(self.config.esp32_port, self.config.esp32_baud)
+        self.view.set_absolute(False)
         self.view.set_input(self.input)
         self.status.setText(f"ESP32 conectado en {self.input.port}.")
 
+    def toggle_relative_control(self) -> None:
+        if self.view.absolute:
+            return
+        self.view.toggle_control()
+
     def on_control_changed(self, enabled: bool) -> None:
-        self.btn_control.setText("Salir de control (F8)" if enabled else "Control (F8)")
+        self.btn_control.setText("Salir de control" if enabled else "Reconectar control")
+
+    def on_usb_status(self, message: str) -> None:
+        self.usb_label.setText(message)
+
+    def on_usb_ready(self, ready: bool) -> None:
+        if ready:
+            self.usb_label.setText("Control USB: conectado (ratón y teclado)")
+        else:
+            self.usb_label.setText("Control USB: sin conexión")
 
     # ---- lifecycle ------------------------------------------------------
     def closeEvent(self, event) -> None:
         self.receiver.stop()
         self.tunnel.stop()
+        if self.usb is not None:
+            self.usb.close()
         if self.input is not None:
             self.input.close()
         super().closeEvent(event)
