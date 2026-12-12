@@ -55,13 +55,14 @@ class VideoReceiver(QObject):
             try:
                 sock = socket.create_connection((self.host, self.port), timeout=2)
             except OSError:
-                self._stop.wait(0.75)
+                self._stop.wait(1.0)
                 continue
 
             sock.settimeout(5)
             self.status_changed.emit("Conectado. Esperando vídeo…")
+            got_data = False
             try:
-                self._stream(sock, decoder)
+                got_data = self._stream(sock, decoder)
             except OSError:
                 pass
             finally:
@@ -73,18 +74,27 @@ class VideoReceiver(QObject):
             # Fresh decoder after a reconnect so stale state doesn't linger.
             decoder = H264Decoder(self.max_width or None)
 
-    def _stream(self, sock: socket.socket, decoder: H264Decoder) -> None:
+            # The tunnel accepts the local connection even when the iPhone is
+            # not streaming, and then closes it instantly. Without this delay
+            # the loop would reconnect thousands of times per second and
+            # exhaust Windows' ephemeral ports (breaks usbmuxd and the app).
+            self._stop.wait(0.25 if got_data else 2.0)
+
+    def _stream(self, sock: socket.socket, decoder: H264Decoder) -> bool:
+        """Decode until the stream ends. Returns True if any data arrived."""
+        got_data = False
         while not self._stop.is_set():
             header = self._read_exact(sock, protocol.HEADER.size)
             if header is None:
-                return
+                return got_data
             msg_type, length = protocol.unpack_header(header)
             if length > protocol.MAX_PAYLOAD:
-                return
+                return got_data
 
             payload = self._read_exact(sock, length)
             if payload is None:
-                return
+                return got_data
+            got_data = True
 
             if msg_type == protocol.TYPE_CONFIG:
                 try:
@@ -109,6 +119,7 @@ class VideoReceiver(QObject):
                         QImage.Format_ARGB32,
                     ).copy()
                     self.frame_ready.emit(image)
+        return got_data
 
     @staticmethod
     def _read_exact(sock: socket.socket, count: int) -> bytes | None:
