@@ -144,7 +144,8 @@ pwsh scripts/generate_ios_secret.ps1 -Force
 bash scripts/build_ipa.sh
 ```
 
-Salida: `ios/build/iPhoneBridge-unsigned.ipa`.
+Salida: `ios/build/iPhoneBridge-unsigned.ipa`. Para la entrega se copia como
+`iPhoneBridge-1.2.0-unsigned.ipa` y se añade a `SHA256SUMS.txt`.
 
 El script genera el proyecto, compila con `CODE_SIGNING_ALLOWED=NO`, comprueba
 que la app incluye `BroadcastExtension.appex` y empaqueta `Payload/`.

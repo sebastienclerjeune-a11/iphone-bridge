@@ -1,6 +1,6 @@
 # Informe de pruebas — iPhoneBridge 1.2.0
 
-Fecha: 12 de diciembre de 2026
+Fecha: 13 de diciembre de 2026
 
 ## Alcance
 
@@ -21,6 +21,7 @@ iPhone físico conectado.
 | PyInstaller | 6.22.3 |
 | pytest | 9.2.0 |
 | Inno Setup | 6.7.3 |
+| CI iOS | GitHub Actions, macOS arm64, Xcode 26.6, SDK iPhoneOS 26.5 |
 | iPhone conectado | **No** |
 
 ## Pruebas automatizadas
@@ -124,6 +125,56 @@ temporal, se comprobó el contenido y se ejecutó el `.exe` instalado.
   queda es `selftest.txt`, creado por la propia prueba `--selftest` después de
   instalar, no por el instalador.
 
+## App iOS y IPA
+
+La app iOS se compiló en el flujo **Build unsigned IPA** de GitHub Actions
+(ejecución `49078755976`, commit `ec684bc`) con Xcode 26.6 y el SDK
+iPhoneOS 26.5. El runner es macOS arm64; Windows no puede compilar Swift/iOS.
+
+Pasos verificados en el registro de CI:
+
+1. `Inject pairing code` inyectó el secreto
+   `IPHONEBRIDGE_PAIRING_CODE` en `ios/Shared/BuildSecret.swift` sin imprimir
+   su valor.
+2. `xcodegen generate` creó el proyecto con la app y la extensión.
+3. `xcodebuild -configuration Release -sdk iphoneos` compiló con
+   `CODE_SIGNING_ALLOWED=NO`.
+4. El script comprobó que `BroadcastExtension.appex` está dentro de la app.
+5. El artefacto `iPhoneBridge-unsigned-ipa` se descargó y se eliminó la
+   ejecución para no dejar el IPA con el código expuesto en un repositorio
+   público.
+
+El primer intento falló porque `Discovery.swift` usaba `Host.current()`, una
+API de macOS que no existe en iOS. Se sustituyó por `UIDevice.current.name`
+(con respaldo `"iPhone"`) y el segundo intento compiló sin errores.
+
+Metadatos del IPA entregado:
+
+| Campo | Valor |
+|---|---|
+| Archivo | `iPhoneBridge-1.2.0-unsigned.ipa` |
+| Tamaño | 236.562 bytes |
+| SHA-256 | `afa6154c1e9aa566dc37a831d9d6bd8bca5a8925aaf88508f116d63ba03dc40d` |
+| App | `com.example.iphonebridge` |
+| Extensión | `com.example.iphonebridge.broadcast` |
+| Nombre visible | `iPhoneBridge` |
+| Versión / build | `1.2.0` / `2` |
+| Mínimo iOS | `16.0` |
+| Plataforma | `iPhoneOS`, arm64, solo iPhone |
+| Icono | `AppIcon` compilado en `Assets.car` |
+| Firma | Sin firmar (`_CodeSignature` ausente) |
+
+Comprobaciones dentro del IPA:
+
+- `Payload/iPhoneBridge.app` y
+  `Payload/iPhoneBridge.app/PlugIns/BroadcastExtension.appex` existen.
+- Ambos `Info.plist` declaran versión `1.2.0`, build `2` y mínimo iOS `16.0`.
+- `NSExtensionPrincipalClass` es `BroadcastExtension.SampleHandler` y el modo
+  es `RPBroadcastProcessModeSampleBuffer`.
+- El binario de la app y el de la extensión contienen un código con forma
+  `IB-…` válida; el placeholder `IB-AAAA-…` **no** aparece en ninguno.
+- El valor del código no se ha impreso en la conversación ni en los registros.
+
 ## Huellas SHA-256
 
 `release\SHA256SUMS.txt` se genera al final de la compilación y cubre todos
@@ -152,14 +203,17 @@ coincide con `Get-FileHash -Algorithm SHA256`.
 9. «Liberar teclas y toque» anunciaba éxito sin control USB. Ahora avisa de
    que no hay control activo y no envía nada.
 
-## No verificado (requiere hardware o macOS)
+## No verificado (requiere hardware)
 
-- Control USB real (toques, teclado, F8, liberación de teclas) con un iPhone
-  conectado.
+- Instalación y arranque del IPA firmado en un iPhone real.
+- Firma con GBox o Sideloadly y conservación de la extensión.
+- Selector de ReplayKit, apariencia real de `BroadcastExtension` y captura de
+  pantalla en el dispositivo.
 - Descubrimiento Wi-Fi real, handshake con la app iOS y recepción de vídeo
   cifrado.
+- Control USB real (toques, teclado, F8, liberación de teclas) con un iPhone
+  conectado.
 - Reconexión tras desenchufar el cable o cambiar de red.
-- Compilación y firma del IPA en macOS.
 - Rendimiento real de FPS/latencia con una transmisión en vivo.
 
 Estas pruebas están marcadas como hardware y no se deben presentar como
