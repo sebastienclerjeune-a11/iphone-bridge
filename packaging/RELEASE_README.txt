@@ -8,8 +8,10 @@ Esta carpeta contiene:
 
   iPhoneBridge.exe        Versión portable (doble clic, no requiere instalar)
   iPhoneBridge-Setup.exe  Instalador con accesos directos y desinstalador
+  iPhoneBridge.ico        Icono de la aplicación
   README.txt              Este archivo
-  SHA256SUMS.txt          Huellas SHA-256 de los archivos
+  docs\                   Documentación, interfaz, pruebas y cambios
+  SHA256SUMS.txt          Huellas SHA-256 de todos los archivos
 
 
 REQUISITOS
@@ -23,16 +25,24 @@ REQUISITOS
   desarrollador y el Developer Disk Image. El vídeo no lo necesita.
 
 
-USO RÁPIDO (USB)
+USA RÁPIDO (USB)
 ----------------
 1. Conecta el iPhone con un cable USB y pulsa "Confiar en este equipo".
 2. Abre iPhoneBridge.exe (o el acceso directo del instalador).
-3. Elige tu iPhone y pulsa "Conectar por USB" o "Iniciar todo (USB)".
+3. En la sección Conexión, elige tu iPhone y pulsa "Conectar por USB".
 4. En el iPhone, abre iPhoneBridge y toca el botón de transmisión; elige
    la extensión "BroadcastExtension" y pulsa "Iniciar transmisión".
 5. En el PC verás la pantalla. Mueve el ratón sobre el vídeo: clic = tocar,
    arrastrar = deslizar, clic derecho = pulsación larga, rueda = desplazar.
    El teclado del PC escribe en el iPhone.
+
+La ventana se organiza en siete secciones: Inicio, Controles, Vídeo y audio,
+Pantalla, Conexión, Rendimiento y Ajustes. Cada botón ejecuta una acción real;
+no hay controles decorativos.
+
+Atajos: F8 control relativo, F11 pantalla completa (se envía al iPhone si
+estás controlando), Ctrl+F11 pantalla completa siempre, Ctrl+Shift+R liberar
+teclas y toque, Ctrl+, Ajustes, Ctrl+Q salir.
 
 La versión portable se puede ejecutar desde una carpeta normal o desde un
 pendrive. Si Windows muestra SmartScreen, elige "Más información" >
@@ -44,7 +54,7 @@ WI-FI (SOLO VÍDEO, CIFRADO)
 ---------------------------
 1. iPhone y PC en la misma red.
 2. Inicia la transmisión en el iPhone: la app muestra un código IB-....
-3. En el PC, pestaña Conexión > Wi-Fi: pulsa "Buscar en la red" o escribe
+3. En el PC, sección Conexión > Wi-Fi: pulsa "Buscar en la red" o escribe
    la IP, introduce el código y pulsa "Conectar por Wi-Fi".
 4. La conexión exige autenticación mutua y el vídeo va cifrado con
    AES-256-GCM.
@@ -95,5 +105,5 @@ El resultado debe coincidir con la línea correspondiente de SHA256SUMS.txt.
 SOPORTE
 -------
 Repositorio: https://github.com/sebastienclerjeune-a11/iphone-bridge
-Documentación: docs/SETUP.md, docs/USB.md, docs/NETWORK.md,
+Documentación: docs/UI.md, docs/SETUP.md, docs/USB.md, docs/NETWORK.md,
 docs/IOS_LIMITATIONS.md, docs/TESTING.md, docs/BUILD.md

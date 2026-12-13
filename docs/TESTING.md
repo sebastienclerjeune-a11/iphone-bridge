@@ -30,12 +30,15 @@ Resultado esperado: toda la suite pasa y las pruebas de hardware se omiten.
 | `test_metrics.py` | FPS, bitrate, decode, drops, latencia, ventana deslizante y reinicio. |
 | `test_input_mapping.py` | Transliteración, parser de combos, usos HID, Ctrl+C sin Shift, símbolos, F1–F12, cola que fusiona movimientos, informes atómicos, teclas mantenidas, `release_all`, teardown, repetición de Backspace y liberación al perder el foco. |
 | `test_security.py` | Formato/normalización del código, rechazo de códigos cortos, handshake completo, vídeo cifrado, código incorrecto, fotograma manipulado, descubrimiento UDP y timeout. |
-| `test_ui_smoke.py` | Construcción de la ventana real, lista de dispositivos, diálogo de configuración y carpeta de logs por usuario. |
+| `test_ui_smoke.py` | Construcción de la ventana real, navegación por las siete secciones, preferencias de presentación, iconos, F11, reinicio de métricas, lista de dispositivos, diálogo de configuración y carpeta de logs por usuario. |
 | `test_hardware.py` | **Solo con hardware:** usbmuxd ve el iPhone, el canal IndigoHID abre y el flujo USB entrega una cabecera válida. |
 
 Las pruebas de seguridad levantan un servidor TCP local que implementa el
 mismo handshake que Swift (`ServerSession`) y comprueban que un fotograma
 alterado se rechaza en lugar de dibujarse.
+
+El informe de la entrega 1.2.0 está en
+[`TEST_REPORT_1.2.0.md`](TEST_REPORT_1.2.0.md).
 
 ## Pruebas de hardware (opt-in)
 

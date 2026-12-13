@@ -28,6 +28,13 @@ class UsbTunnel:
         self._proc: subprocess.Popen | None = None
 
     # ---- public API -----------------------------------------------------
+    @property
+    def running(self) -> bool:
+        return bool(
+            (self._thread is not None and self._thread.is_alive())
+            or (self._proc is not None and self._proc.poll() is None)
+        )
+
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return

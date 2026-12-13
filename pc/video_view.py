@@ -43,6 +43,7 @@ class VideoView(QWidget):
     """
 
     control_changed = Signal(bool)
+    fullscreen_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -56,6 +57,7 @@ class VideoView(QWidget):
         self._pointer = (0.5, 0.5)
         self._inside = False
         self._dragging = False
+        self._pointer_visible = True
 
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -72,6 +74,26 @@ class VideoView(QWidget):
 
     def set_sensitivity(self, value: float) -> None:
         self._sensitivity = max(0.1, float(value))
+
+    def set_pointer_visible(self, visible: bool) -> None:
+        """Show or hide the drawn finger marker (presentation preference)."""
+        visible = bool(visible)
+        if visible != self._pointer_visible:
+            self._pointer_visible = visible
+            self.update()
+
+    @property
+    def pointer_visible(self) -> bool:
+        return self._pointer_visible
+
+    def current_image(self) -> QImage | None:
+        """Latest decoded frame, for snapshots and fit-to-video."""
+        return self._image
+
+    def clear_frame(self) -> None:
+        """Forget the last frame (for example when switching transport)."""
+        self._image = None
+        self.update()
 
     @property
     def absolute(self) -> bool:
@@ -158,7 +180,7 @@ class VideoView(QWidget):
         rect = self._image_rect()
         painter.drawImage(rect, self._image)
 
-        if self._absolute and self._inside:
+        if self._absolute and self._inside and self._pointer_visible:
             x = rect.x() + int(self._pointer[0] * rect.width())
             y = rect.y() + int(self._pointer[1] * rect.height())
             painter.setRenderHint(QPainter.Antialiasing, True)
@@ -309,6 +331,17 @@ class VideoView(QWidget):
             self._input.scroll(1 if steps > 0 else -1)
 
     def keyPressEvent(self, event) -> None:
+        # While the user is controlling the iPhone, F11 belongs to iOS (for
+        # example Safari or a text editor). Fullscreen is Ctrl+F11 then.
+        sending_to_device = self._input is not None and (
+            self._control or self._absolute
+        )
+        if event.key() == Qt.Key_F11 and not sending_to_device:
+            if not event.isAutoRepeat():
+                self.fullscreen_requested.emit()
+            event.accept()
+            return
+
         # Safety net: while the mouse/keyboard are grabbed the window shortcut
         # may not fire, and the user must always be able to leave control mode.
         if event.key() == Qt.Key_F8 and not self._absolute:

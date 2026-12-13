@@ -69,16 +69,30 @@ AES-256-GCM. No se abre nada a Internet. Detalle en
 
 ## Interfaz
 
-- **Conexión:** lista de iPhones USB, botones de conexión/desconexión,
-  panel Wi-Fi con IP/puerto/código, búsqueda en la red, controles de sesión.
-- **Rendimiento:** resolución, códec, FPS, bitrate, tiempo de
-  decodificación, latencia real (si hay marca de tiempo), fotogramas,
-  descartes y tiempo conectado.
-- **Registro:** mensajes en vivo, copiar, limpiar y abrir la carpeta.
-- **Configuración:** puerto local, ancho de vídeo y sensibilidad.
+La app se organiza en siete secciones reales, con navegación lateral y un
+tema oscuro negro/vino propio de iPhoneBridge. Cada control ejecuta la misma
+lógica de conexión, vídeo y seguridad que la versión anterior.
+
+- **Inicio:** estado de USB, control, Wi-Fi y vídeo, vista previa del
+  fotograma, datos del iPhone y acciones rápidas.
+- **Controles:** sensibilidad, estado del puntero y liberación de teclas.
+- **Vídeo y audio:** vídeo real, calidad de renderizado, captura PNG y ajuste
+  de la ventana al vídeo.
+- **Pantalla:** pantalla completa, puntero dibujado y escalado.
+- **Conexión:** lista de iPhones USB, botones de conexión/desconexión, panel
+  Wi-Fi con IP/puerto/código, búsqueda en la red y estado honesto del
+  handshake.
+- **Rendimiento:** resolución, códec, FPS, bitrate, tiempo de decodificación,
+  latencia real (si hay marca de tiempo), fotogramas, descartes y tiempo
+  conectado.
+- **Ajustes:** puerto local, ancho de vídeo, sensibilidad, apariencia,
+  diagnóstico local y registro en vivo.
+
 - **Registros:** `%LOCALAPPDATA%\iPhoneBridge\logs\iPhoneBridge.log`.
 - **Configuración de usuario:** `%LOCALAPPDATA%\iPhoneBridge\config.json`
   (importa un `config.json` antiguo si existe).
+
+Diseño, secciones, estados y atajos: [`docs/UI.md`](docs/UI.md).
 
 ## Límites honestos
 

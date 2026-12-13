@@ -28,6 +28,26 @@ iPhoneBridge tiene dos mitades que hablan un protocolo binario sencillo:
 └────────────────────────────────────────────────────────┘
 ```
 
+## Capa de presentación (1.2+)
+
+La ventana está separada de la lógica de conexión:
+
+- `pc/ui/theme.py` define la paleta negro/vino, la hoja de estilo y la
+  `QPalette` oscura.
+- `pc/ui/icons.py` pinta los iconos y el logotipo con `QPainter`; no hay
+  recursos externos ni identidad de terceros.
+- `pc/ui/widgets.py` contiene tarjetas, indicadores, métricas, botones y la
+  superficie de vista previa.
+- `pc/ui/pages.py` compone las siete secciones (**Inicio**, **Controles**,
+  **Vídeo y audio**, **Pantalla**, **Conexión**, **Rendimiento** y
+  **Ajustes**).
+- `pc/app.py` navega, mantiene el estado de sesión y conecta cada acción con
+  los módulos existentes.
+
+Las páginas no abren sockets ni hablan con usbmuxd directamente: llaman a
+métodos de `MainWindow`. Así el backend probado sigue siendo el mismo y la
+interfaz puede cambiar sin tocar el protocolo.
+
 ## Por qué esta arquitectura
 
 - **ReplayKit** es la única API pública de iOS que permite capturar la
@@ -80,7 +100,9 @@ inventa un valor.
 | `usb-tunnel` | Ejecuta el forwarder de usbmux dentro del proceso. |
 | `usb-hid` | Bucle asyncio con la conexión CoreDevice y una cola de órdenes. |
 | `usb-devices` | Consulta usbmuxd cada 4 s para actualizar la lista de iPhones. |
+| `device-info` | Lee modelo y versión de iOS por lockdown sin bloquear la UI. |
 | `wifi-scan` | Descubrimiento UDP puntual al pulsar «Buscar en la red». |
+| `diagnostics` | Comprobaciones locales lanzadas desde Ajustes. |
 
 El receptor **no encola fotogramas**: si la UI está ocupada, el siguiente
 fotograma sustituye al anterior. Así una pantalla rápida no acumula retraso.

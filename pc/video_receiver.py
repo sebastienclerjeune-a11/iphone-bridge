@@ -76,6 +76,19 @@ class VideoReceiver(QObject):
     def connected(self) -> bool:
         return self._connected
 
+    @property
+    def running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def reset_stats(self) -> None:
+        """Restart the counters without dropping the live connection."""
+        self._stats.reset()
+        self._last_stats = 0.0
+        with self._latest_lock:
+            self._latest = None
+            self._frame_id += 1
+        self.stats_changed.emit(self._stats.snapshot().as_dict())
+
     def take_latest(self) -> tuple[int, QImage | None]:
         """Return (generation, image). Generation changes only on new frames."""
         with self._latest_lock:

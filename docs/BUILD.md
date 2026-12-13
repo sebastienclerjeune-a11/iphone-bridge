@@ -47,6 +47,8 @@ Resultado:
 release\iPhoneBridge.exe
 release\iPhoneBridge-Setup.exe
 release\README.txt
+release\iPhoneBridge.ico
+release\docs\
 release\SHA256SUMS.txt
 ```
 

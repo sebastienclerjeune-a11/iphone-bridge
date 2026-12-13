@@ -60,6 +60,10 @@ class Config:
     # Video is downscaled in the decoder for smooth display. 0 = native.
     max_display_width: int = 900
 
+    # Desktop presentation preferences (1.2+).
+    ui_animations: bool = True
+    show_pointer: bool = True
+
     @classmethod
     def load(cls, path: str | Path = "config.json") -> "Config":
         p = Path(path)

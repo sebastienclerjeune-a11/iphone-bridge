@@ -29,12 +29,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 SIZES = (16, 24, 32, 48, 64, 128, 256)
 
-BG_TOP = QColor("#0e1730")
-BG_BOTTOM = QColor("#060a14")
-ACCENT = QColor("#38bdf8")
-ACCENT_DARK = QColor("#0ea5e9")
-WHITE = QColor("#f8fafc")
-MUTED = QColor("#64748b")
+BG_TOP = QColor("#1A1017")
+BG_BOTTOM = QColor("#08080A")
+ACCENT = QColor("#B3325A")
+ACCENT_DARK = QColor("#8C2341")
+WHITE = QColor("#F5F1F3")
+MUTED = QColor("#6F656C")
 
 
 def _draw(size: int) -> QImage:
@@ -60,7 +60,7 @@ def _draw(size: int) -> QImage:
 
     # Subtle accent glow arc.
     painter.setBrush(Qt.NoBrush)
-    pen = QPen(QColor(56, 189, 248, 70), max(1.0, s * 0.02))
+    pen = QPen(QColor(179, 50, 90, 80), max(1.0, s * 0.02))
     painter.setPen(pen)
     painter.drawArc(
         QRectF(pad + s * 0.06, pad + s * 0.06, s * 0.88, s * 0.88),
@@ -81,7 +81,7 @@ def _draw(size: int) -> QImage:
     # Screen inside the phone.
     screen = phone.adjusted(s * 0.025, s * 0.035, -s * 0.025, -s * 0.035)
     painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor(56, 189, 248, 45))
+    painter.setBrush(QColor(179, 50, 90, 52))
     painter.drawRoundedRect(screen, s * 0.02, s * 0.02)
 
     # Monitor body (right).

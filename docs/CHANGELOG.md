@@ -1,6 +1,56 @@
 # Historial de cambios
 
-## 1.1.0 — 2026
+## 1.2.0 - 2026
+
+### Interfaz nueva
+
+- Ventana rediseñada con navegación lateral y siete secciones reales:
+  **Inicio**, **Controles**, **Vídeo y audio**, **Pantalla**, **Conexión**,
+  **Rendimiento** y **Ajustes**.
+- Identidad original de iPhoneBridge: tema oscuro negro/vino, tipografía
+  Segoe UI, tarjetas, bordes suaves e iconos vectoriales dibujados en código.
+- Transiciones suaves entre secciones, desactivables desde Ajustes.
+- Cabecera con título, subtítulo y estado global de la sesión.
+- Resumen permanente del dispositivo y de la conexión en la barra lateral.
+- Nuevo icono `.ico`/`.png` con la identidad vino, incluido en el `.exe` y el
+  instalador.
+
+### Capacidades nuevas (reales)
+
+- Modelo comercial y versión de iOS leídos por lockdown, sin valores
+  inventados.
+- Captura PNG del fotograma actual.
+- Ajustar la ventana a la relación de aspecto del vídeo.
+- Pantalla completa con F11/Ctrl+F11.
+- Botón para liberar teclas y toque retenidos.
+- Diagnóstico local de dependencias, icono, configuración y registros.
+- Preferencias de apariencia y de puntero guardadas por usuario.
+- Reinicio de contadores de rendimiento sin cortar la conexión.
+
+### Correcciones de honestidad y robustez
+
+- **Conectar por USB** permanece deshabilitado hasta que usbmuxd detecta un
+  iPhone real.
+- El panel Wi-Fi distingue «sin canal», «enlazando» y «cifrado»; ya no dice
+  «autenticado» antes de completar el handshake.
+- La tarjeta de transporte indica «canal configurado · esperando vídeo» en
+  lugar de «canal activo» cuando aún no hay imagen.
+- F11 se envía al iPhone mientras se está controlando; Ctrl+F11 controla la
+  pantalla completa de Windows.
+- Los hilos de dispositivos, información y diagnóstico ya no emiten señales
+  después de destruirse la ventana.
+
+### Compatibilidad
+
+- Se conserva el backend de USB, Wi-Fi, HMAC-SHA256, HKDF-SHA256,
+  AES-256-GCM, vídeo, entrada, métricas, registros e instalador.
+- La API pública usada por las pruebas (`MainWindow`, `SettingsDialog`,
+  `log_directory`, controles de conexión, métricas y registro) sigue
+  disponible.
+- El diálogo de configuración se mantiene por compatibilidad; la ventana
+  principal usa la sección **Ajustes**.
+
+## 1.1.0 - 2026
 
 ### Interfaz
 

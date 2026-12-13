@@ -152,6 +152,10 @@ New-Item -ItemType Directory -Path $release | Out-Null
 Copy-Item $exe (Join-Path $release "iPhoneBridge.exe") -Force
 Copy-Item (Join-Path $root "packaging\RELEASE_README.txt") (Join-Path $release "README.txt") -Force
 Copy-Item (Join-Path $root "assets\iPhoneBridge.ico") (Join-Path $release "iPhoneBridge.ico") -Force
+$docs = Join-Path $root "docs"
+if (Test-Path $docs) {
+    Copy-Item $docs (Join-Path $release "docs") -Recurse -Force
+}
 
 Write-Step "8/8 Crear instalador"
 if ($SkipInstaller) {
@@ -192,9 +196,10 @@ if ($SkipInstaller) {
 
 Write-Step "Hasheando archivos de release"
 $hashLines = @()
-Get-ChildItem $release -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | Sort-Object Name | ForEach-Object {
+Get-ChildItem $release -File -Recurse | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | Sort-Object FullName | ForEach-Object {
+    $relative = $_.FullName.Substring($release.Length + 1).Replace("\", "/")
     $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-    $hashLines += "$hash  $($_.Name)"
+    $hashLines += "$hash  $relative"
 }
 $hashLines | Set-Content (Join-Path $release "SHA256SUMS.txt") -Encoding ascii
 
