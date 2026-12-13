@@ -154,6 +154,11 @@ def main() -> int:
     if not images[256].save(str(preview), "PNG"):
         raise SystemExit("no se pudo guardar el PNG del icono")
 
+    appstore = _draw(1024)
+    appstore_path = ROOT / "assets" / "iPhoneBridge-1024.png"
+    if not appstore.save(str(appstore_path), "PNG"):
+        raise SystemExit("no se pudo guardar el icono 1024 para iOS")
+
     ico = ROOT / "assets" / "iPhoneBridge.ico"
     ico_image = images[256]
     if not ico_image.save(str(ico), "ICO"):
@@ -174,6 +179,7 @@ def main() -> int:
 
     print(f"icono: {ico}")
     print(f"preview: {preview}")
+    print(f"iOS 1024: {appstore_path}")
     return 0
 
 

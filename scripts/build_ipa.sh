@@ -11,6 +11,11 @@ if ! command -v xcodegen >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "==> Versiones"
+xcodebuild -version
+xcodegen --version
+swift --version || true
+
 echo "==> Generando proyecto Xcode"
 xcodegen generate
 
@@ -21,6 +26,7 @@ xcodebuild \
   -scheme iPhoneBridge \
   -configuration Release \
   -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
   -derivedDataPath build/DerivedData \
   build \
   CODE_SIGNING_ALLOWED=NO \
@@ -31,6 +37,16 @@ APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/iPhoneBridge.app"
 if [ ! -d "$APP_PATH" ]; then
   echo "No se encontró la app compilada en $APP_PATH" >&2
   exit 1
+fi
+
+EXTENSION_PATH="$APP_PATH/PlugIns/BroadcastExtension.appex"
+if [ ! -d "$EXTENSION_PATH" ]; then
+  echo "La app no incluye BroadcastExtension.appex en $EXTENSION_PATH" >&2
+  exit 1
+fi
+
+if grep -q "IB-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA" "$APP_PATH/iPhoneBridge" 2>/dev/null; then
+  echo "AVISO: el IPA usa el código de emparejamiento de ejemplo." >&2
 fi
 
 echo "==> Empaquetando .ipa sin firmar"

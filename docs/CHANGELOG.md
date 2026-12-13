@@ -15,6 +15,20 @@
 - Nuevo icono `.ico`/`.png` con la identidad vino, incluido en el `.exe` y el
   instalador.
 
+### App iOS
+
+- Rediseño SwiftUI con la misma identidad negro/vino: cabecera con marca,
+  píldora de estado, tarjetas redondeadas, tipografía del sistema y aparición
+  animada.
+- Pantalla única con transmisión ReplayKit, código de emparejamiento con
+  copiar, estado honesto, pasos de conexión y límites reales de Wi-Fi.
+- `RPSystemBroadcastPickerView` nativo, sin sustituir el selector de Apple.
+- Icono de app 1024×1024 y nombre visible **iPhoneBridge**.
+- Versión `1.2.0` (build `2`) en la app y en `BroadcastExtension`.
+- Flujo de GitHub Actions que compila el IPA sin firmar, valida que la
+  extensión está embebida e inyecta el código de emparejamiento desde el
+  secreto `IPHONEBRIDGE_PAIRING_CODE`, sin publicarlo en Git.
+
 ### Capacidades nuevas (reales)
 
 - Modelo comercial y versión de iOS leídos por lockdown, sin valores

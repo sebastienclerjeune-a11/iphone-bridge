@@ -22,6 +22,40 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Inject pairing code
+        env:
+          PAIRING_CODE: ${{ secrets.IPHONEBRIDGE_PAIRING_CODE }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          raw = os.environ.get("PAIRING_CODE", "").strip()
+          if not raw:
+              print("::warning::IPHONEBRIDGE_PAIRING_CODE is not configured; the IPA will use the placeholder code.")
+              raise SystemExit(0)
+
+          normalized = "".join(ch for ch in raw.upper() if ch.isalnum())
+          if normalized.startswith("IB") and len(normalized) > 2:
+              normalized = normalized[2:]
+          if len(normalized) < 16 or not re.fullmatch(r"[A-Z2-7]+", normalized):
+              print("::error::IPHONEBRIDGE_PAIRING_CODE must contain at least 16 base32 characters (A-Z and 2-7).")
+              raise SystemExit(1)
+
+          groups = [normalized[i:i + 4] for i in range(0, len(normalized), 4)]
+          code = "IB-" + "-".join(groups)
+          pathlib.Path("ios/Shared/BuildSecret.swift").write_text(
+              "import Foundation\n\n"
+              "/// Build-time pairing secret injected by the macOS CI workflow.\n"
+              "enum BuildSecret {\n"
+              f'    static let pairingCode = "{code}"\n'
+              "}\n",
+              encoding="utf-8",
+          )
+          print(f"Injected a {len(normalized)}-character pairing code (value not logged).")
+          PY
+
       - name: Select newest Xcode
         run: |
           ls -d /Applications/Xcode*.app 2>/dev/null || true
@@ -42,3 +76,4 @@ jobs:
           name: iPhoneBridge-unsigned-ipa
           path: ios/build/iPhoneBridge-unsigned.ipa
           if-no-files-found: error
+          retention-days: 1

@@ -146,18 +146,61 @@ bash scripts/build_ipa.sh
 
 Salida: `ios/build/iPhoneBridge-unsigned.ipa`.
 
-También puedes usar los flujos gratuitos del repo:
+El script genera el proyecto, compila con `CODE_SIGNING_ALLOWED=NO`, comprueba
+que la app incluye `BroadcastExtension.appex` y empaqueta `Payload/`.
 
-- `.github/workflows/ios.yml` → GitHub Actions, runner macOS.
-- `codemagic.yaml` → Codemagic, macOS M2 (500 min/mes gratis).
+### Compilar con GitHub Actions
+
+`.github/workflows/ios.yml` compila el IPA en un runner macOS y lo publica
+como artefacto `iPhoneBridge-unsigned-ipa` (retención: 1 día).
+
+1. Configura una vez el secreto del repositorio **sin imprimirlo ni
+   escribirlo en Git**:
+
+   ```powershell
+   gh secret set IPHONEBRIDGE_PAIRING_CODE --repo <usuario>/<repo>
+   ```
+
+   Pega un código `IB-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX` (base32). El flujo lo
+   valida y escribe `ios/Shared/BuildSecret.swift` solo dentro del runner. El
+   archivo versionado sigue con el valor de ejemplo.
+
+2. Lanza el flujo manualmente o empuja un cambio en `ios/**`:
+
+   ```powershell
+   gh workflow run "Build unsigned IPA" --repo <usuario>/<repo>
+   gh run watch --repo <usuario>/<repo>
+   ```
+
+3. Descarga y borra el artefacto cuando termines:
+
+   ```powershell
+   gh run download <run-id> -n iPhoneBridge-unsigned-ipa -D out
+   gh run delete <run-id>
+   ```
+
+   **Importante:** en un repositorio público, cualquier persona con acceso de
+   lectura puede descargar el artefacto mientras exista. Por eso la retención
+   es de un día: descárgalo, compruébalo y elimina la ejecución. Si el código
+   pudo exponerse, genera otro y actualiza el secreto.
+
+También puedes usar `codemagic.yaml` (Codemagic, macOS M2, 500 min/mes
+gratis), pero el flujo de GitHub ya inyecta el secreto automáticamente.
 
 Después firma e instala el IPA con **GBox** (certificado de pago) o
 **Sideloadly** (Apple ID gratis, caduca a los 7 días). GBox debe firmar
 también la extensión; si no, «BroadcastExtension» no aparece en el selector.
+La app y la extensión deben conservar sus identificadores
+`com.example.iphonebridge` y `com.example.iphonebridge.broadcast`.
 
-`ios/project.yml` incluye `ios/Shared` en la app **y** en la extensión, y los
-dos `Info.plist` declaran `NSLocalNetworkUsageDescription` para el acceso a
-la red local.
+Características del IPA 1.2.0:
+
+- App y extensión con versión `1.2.0` (build `2`).
+- Nombre visible **iPhoneBridge** e icono 1024×1024 con la identidad vino.
+- Interfaz SwiftUI oscura con tarjetas, estado honesto y botón nativo de
+  ReplayKit (`RPSystemBroadcastPickerView`).
+- `ios/project.yml` incluye `ios/Shared` en la app **y** en la extensión; los
+  dos `Info.plist` declaran `NSLocalNetworkUsageDescription`.
 
 ### Código de emparejamiento
 
@@ -170,6 +213,8 @@ powershell -ExecutionPolicy Bypass -File scripts\generate_ios_secret.ps1
 - Se niega a sobrescribir un código real sin `-Force`.
 - **No subas un código real a un repositorio público**: cualquiera con el IPA
   puede leerlo. Trátalo como contraseña de la LAN.
+- En CI, el valor llega desde el secreto `IPHONEBRIDGE_PAIRING_CODE` y nunca
+  se imprime en el registro.
 - Con App Groups y firma de pago, la app puede usar un código por instalación
   guardado en `UserDefaults`; el valor de compilación queda como respaldo.
 

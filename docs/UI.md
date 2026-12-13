@@ -134,6 +134,51 @@ La interfaz no inventa conexiones ni métricas:
 | `Ctrl+Q` | Salir. |
 | `Esc` | Salir de pantalla completa. |
 
+## App iOS 1.2.0
+
+La app SwiftUI usa la misma identidad que Windows, adaptada a las guías de
+iOS. No copia widgets de escritorio: reutiliza paleta, marca, tarjetas y
+jerarquía, y mantiene los controles reales del sistema.
+
+### Identidad
+
+- Fondo `#08080A` con degradados vino `#8C2341` / `#B3325A`; superficies
+  `#121218` y bordes `#25252E`.
+- Texto principal `#F5F1F3`, secundario `#A1969D`; verde `#3FBE92` para lo
+  listo, ámbar `#E3A64B` para lo que requiere atención.
+- Tipografía del sistema (SF Pro), títulos de 24/16 pt y cuerpos de 13/12 pt.
+- Esquinas continuas de 18 pt en tarjetas y 12 pt en bloques internos.
+- Icono de app 1024×1024 generado desde la misma marca que el `.ico`.
+
+### Pantalla
+
+Una sola pantalla con desplazamiento vertical y aparición animada:
+
+1. **Cabecera:** marca, nombre, subtítulo y píldora de estado
+   (`CONFIGURADO` o `CÓDIGO DE EJEMPLO`).
+2. **Transmitir pantalla:** botón nativo `RPSystemBroadcastPickerView` dentro
+   de un anillo vino; texto que indica elegir **BroadcastExtension**.
+3. **Código de emparejamiento:** código monoespaciado, botón **Copiar** con
+   confirmación y explicación de HMAC/HKDF/AES-256-GCM. Si el código es el de
+   ejemplo, muestra un aviso ámbar.
+4. **Estado:** filas honestas de transmisión, Wi-Fi, vídeo, control y
+   seguridad. No simula una sesión activa.
+5. **Cómo conectar:** cinco pasos para USB o Wi-Fi.
+6. **Modo Wi-Fi:** etiquetas **SOLO VÍDEO** y **SIN NUBE**, y el límite real
+   de iOS: el control necesita USB.
+7. **Pie:** versión leída de `Info.plist` y recordatorio de que no hay nube ni
+   jailbreak.
+
+### Estados honestos en iOS
+
+- La app no afirma que haya una conexión: la transmisión solo empieza cuando
+  el usuario la inicia desde el selector del sistema.
+- Wi-Fi se describe como solo vídeo; el control por red no se ofrece porque
+  iOS no lo permite sin jailbreak.
+- El aviso de código de ejemplo aparece solo si `BuildSecret` sigue siendo el
+  placeholder; en CI se inyecta un código real sin publicarlo en Git.
+- Los datos de versión salen de `Info.plist`, no de valores escritos a mano.
+
 ## Separación de responsabilidades
 
 - `pc/ui/theme.py`: paleta, QSS, fuente y `QPalette`.

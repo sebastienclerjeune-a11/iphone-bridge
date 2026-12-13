@@ -44,8 +44,11 @@ rueda = desplazar. El teclado del PC escribe en el iPhone.
 
 ### El IPA
 
-El IPA se compila en macOS o en un CI macOS gratuito; no se puede compilar
-en Windows. Pasos completos en [`docs/BUILD.md`](docs/BUILD.md):
+La app iOS 1.2.0 usa la misma identidad negro/vino que Windows: cabecera con
+marca, estado honesto, tarjetas redondeadas, código de emparejamiento con
+copiar y botón nativo de ReplayKit. El IPA se compila en macOS o en un CI
+macOS; no se puede compilar en Windows. Pasos completos en
+[`docs/BUILD.md`](docs/BUILD.md):
 
 ```bash
 brew install xcodegen
@@ -53,7 +56,9 @@ bash scripts/build_ipa.sh
 ```
 
 o usa GitHub Actions (`.github/workflows/ios.yml`) / Codemagic
-(`codemagic.yaml`). Firma con **GBox** (pago) o **Sideloadly** (gratis, 7
+(`codemagic.yaml`). El flujo de GitHub inyecta el código de emparejamiento
+desde el secreto `IPHONEBRIDGE_PAIRING_CODE` y publica el IPA sin firmar como
+artefacto temporal. Firma con **GBox** (pago) o **Sideloadly** (gratis, 7
 días). La extensión debe quedar firmada o no aparecerá en el selector.
 
 ### Wi-Fi
