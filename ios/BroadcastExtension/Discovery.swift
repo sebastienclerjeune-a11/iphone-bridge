@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import UIKit
 
 /// Answers the PC's UDP discovery probe so the user never has to type an IP.
 ///
@@ -17,7 +18,8 @@ final class DiscoveryResponder {
 
     init() {
         self.queue = DispatchQueue(label: "iphonebridge.discovery")
-        self.deviceName = Host.current().localizedName ?? "iPhone"
+        let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.deviceName = name.isEmpty ? "iPhone" : name
     }
 
     func start(servicePort: UInt16) {
